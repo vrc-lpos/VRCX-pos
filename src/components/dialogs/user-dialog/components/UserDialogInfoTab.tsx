@@ -1,12 +1,13 @@
 import {
     ChevronRightIcon,
     CrownIcon,
+    HistoryIcon,
     ImageIcon,
     PencilIcon,
     SparklesIcon,
     UsersRoundIcon
 } from 'lucide-react';
-import { memo, type ReactNode, useMemo } from 'react';
+import { memo, type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { shallow } from 'zustand/shallow';
 
@@ -62,6 +63,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/shadcn/tooltip';
 import { EntityDialogTabContent } from '../../EntityDialogScaffold';
 import { formatStatsDuration } from '../userDialogRows';
 import { EntityList } from '../UserDialogViewParts';
+import { UserBioHistoryDialog } from './UserBioHistoryDialog';
 
 type OpenGroupDialog =
     (typeof import('@/services/dialogService'))['openGroupDialog'];
@@ -746,56 +748,91 @@ export function UserDialogBioPanel({
     onEditBio
 }: UserDialogBioSectionProps) {
     const { t } = useTranslation();
+    const [historyOpen, setHistoryOpen] = useState(false);
     const editLabel = t('dialog.user.actions.edit_profile');
+    const historyLabel = t('bio_history.title');
 
-    if (!profile.bio?.trim() && !onEditBio) {
+    if (!profile.bio?.trim() && !onEditBio && !profile.id) {
         return null;
     }
 
     return (
-        <TranslatableText
-            source={replaceBioSymbols(profile.bio)}
-            entityId={profile.id || ''}
-            density="button"
-        >
-            {({ action, meta, error, text }) => (
-                <InfoPanel
-                    title={t('dialog.user.info.bio')}
-                    action={
-                        onEditBio ? (
+        <>
+            <TranslatableText
+                source={replaceBioSymbols(profile.bio)}
+                entityId={profile.id || ''}
+                density="button"
+            >
+                {({ action, meta, error, text }) => (
+                    <InfoPanel
+                        title={t('dialog.user.info.bio')}
+                        action={
                             <div className="flex items-center gap-1">
                                 {action}
-                                <Tooltip>
-                                    <TooltipTrigger
-                                        render={
-                                            <Button
-                                                type="button"
-                                                size="icon-xs"
-                                                variant="ghost"
-                                                className="text-muted-foreground"
-                                                aria-label={editLabel}
-                                                onClick={onEditBio}
-                                            >
-                                                <PencilIcon data-icon="inline-start" />
-                                            </Button>
-                                        }
-                                    />
-                                    <TooltipContent>{editLabel}</TooltipContent>
-                                </Tooltip>
+                                {profile.id ? (
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <Button
+                                                    type="button"
+                                                    size="icon-xs"
+                                                    variant="ghost"
+                                                    className="text-muted-foreground"
+                                                    aria-label={historyLabel}
+                                                    onClick={() =>
+                                                        setHistoryOpen(true)
+                                                    }
+                                                >
+                                                    <HistoryIcon data-icon="inline-start" />
+                                                </Button>
+                                            }
+                                        />
+                                        <TooltipContent>
+                                            {historyLabel}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                ) : null}
+                                {onEditBio ? (
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <Button
+                                                    type="button"
+                                                    size="icon-xs"
+                                                    variant="ghost"
+                                                    className="text-muted-foreground"
+                                                    aria-label={editLabel}
+                                                    onClick={onEditBio}
+                                                >
+                                                    <PencilIcon data-icon="inline-start" />
+                                                </Button>
+                                            }
+                                        />
+                                        <TooltipContent>
+                                            {editLabel}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                ) : null}
                             </div>
-                        ) : (
-                            action
-                        )
-                    }
-                >
-                    {meta}
-                    <div className="min-w-0">
-                        <TextScroll className="min-w-0">{text}</TextScroll>
-                        {error}
-                    </div>
-                </InfoPanel>
-            )}
-        </TranslatableText>
+                        }
+                    >
+                        {meta}
+                        <div className="min-w-0">
+                            <TextScroll className="min-w-0">{text}</TextScroll>
+                            {error}
+                        </div>
+                    </InfoPanel>
+                )}
+            </TranslatableText>
+            {profile.id ? (
+                <UserBioHistoryDialog
+                    open={historyOpen}
+                    onOpenChange={setHistoryOpen}
+                    userId={profile.id}
+                    displayName={profile.displayName || profile.id}
+                />
+            ) : null}
+        </>
     );
 }
 

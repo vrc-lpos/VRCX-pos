@@ -31,6 +31,8 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { FavoriteActionSub } from '@/components/favorites/FavoriteActionMenu';
+import { toast } from '@/services/toastService';
+import { useTrackedNonFriendsStore } from '@/state/trackedNonFriendsStore';
 
 import {
     EntityActionDropdown,
@@ -99,6 +101,13 @@ export function UserDialogHeaderActions({
     actionMenuCommands: UserActionMenuCommands;
 }) {
     const { t } = useTranslation();
+    const trackedIds = useTrackedNonFriendsStore((state) => state.trackedIds);
+    const toggleTrackedNonFriend = useTrackedNonFriendsStore(
+        (state) => state.toggleTrackedNonFriend
+    );
+    const isTrackedNonFriend = Boolean(
+        model.profile?.id && trackedIds.has(model.profile.id)
+    );
     const {
         profile,
         loadStatus,
@@ -203,6 +212,43 @@ export function UserDialogHeaderActions({
                         onClick={onShowInstanceHistory}
                     >
                         {t('dialog.user.actions.show_previous_instances')}
+                    </EntityActionItem>
+                ) : null}
+                {!isCurrentUser && !isFriend && profile?.id ? (
+                    <EntityActionItem
+                        icon={isTrackedNonFriend ? EyeOffIcon : EyeIcon}
+                        onClick={() => {
+                            const userId = profile.id ?? '';
+                            if (!userId) {
+                                return;
+                            }
+                            const displayName =
+                                typeof profile.displayName === 'string'
+                                    ? profile.displayName
+                                    : '';
+                            void toggleTrackedNonFriend(
+                                userId,
+                                displayName
+                            ).then((added) => {
+                                toast.add({
+                                    type: 'success',
+                                    title: added
+                                        ? t('tracked_nonfriends.added_toast', {
+                                              name: displayName || userId
+                                          })
+                                        : t(
+                                              'tracked_nonfriends.removed_toast',
+                                              {
+                                                  name: displayName || userId
+                                              }
+                                          )
+                                });
+                            });
+                        }}
+                    >
+                        {isTrackedNonFriend
+                            ? t('tracked_nonfriends.untrack_action')
+                            : t('tracked_nonfriends.track_action')}
                     </EntityActionItem>
                 ) : null}
                 {isCurrentUser ? (
