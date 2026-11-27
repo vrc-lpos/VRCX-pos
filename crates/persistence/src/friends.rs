@@ -91,12 +91,17 @@ pub fn friend_log_history_query(
     }
     let user_prefix = normalize_user_table_prefix(&user_id)?;
     ensure_realtime_tables(db, &user_prefix)?;
+    crate::database::schema::ensure_user_store_tables(db, &user_prefix)?;
     let mut clauses = vec!["TRIM(user_id) <> ''".to_string()];
     let mut db_params = HashMap::new();
     let target_user_id = normalize_text(query.target_user_id);
     if !target_user_id.is_empty() {
         clauses.push("user_id = @user_id".to_string());
         db_params.insert("@user_id".into(), Value::String(target_user_id));
+    } else {
+        clauses.push(format!(
+            "user_id NOT IN (SELECT user_id FROM {user_prefix}_tracked_nonfriends)"
+        ));
     }
     let types = query
         .types

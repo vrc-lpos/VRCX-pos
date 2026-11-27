@@ -31,6 +31,7 @@ pub mod profile_bio;
 mod profile_config;
 pub mod realtime;
 pub mod social_aggregates;
+pub mod social_extensions;
 pub mod telemetry;
 mod translation;
 pub mod vrchat_api;

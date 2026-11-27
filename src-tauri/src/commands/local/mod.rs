@@ -14,4 +14,5 @@ pub mod memos;
 pub mod mutual_graph;
 pub mod notifications;
 pub mod player_list;
+pub mod social_extensions;
 pub mod worlds;

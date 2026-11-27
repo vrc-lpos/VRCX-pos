@@ -941,6 +941,75 @@ export const commands = {
             'app__user_mutual_friends_list_get',
             { input }
         ),
+    appTrackedNonFriendsList: (ownerUserId: string) =>
+        __TAURI_INVOKE<TrackedNonFriendOutput[]>(
+            'app__tracked_non_friends_list',
+            { ownerUserId }
+        ),
+    appTrackedNonFriendsUpsert: (input: TrackedNonFriendUpsertInput) =>
+        __TAURI_INVOKE<null>('app__tracked_non_friends_upsert', { input }),
+    appTrackedNonFriendsRemove: (input: TrackedNonFriendRemoveInput) =>
+        __TAURI_INVOKE<null>('app__tracked_non_friends_remove', { input }),
+    appTrackedNonFriendsChangeCounts: (
+        ownerUserId: string,
+        userIds: string[]
+    ) =>
+        __TAURI_INVOKE<TrackedNonFriendChangeCountOutput[]>(
+            'app__tracked_non_friends_change_counts',
+            { ownerUserId, userIds }
+        ),
+    appTrackedNonFriendsFeedList: (
+        ownerUserId: string,
+        userIds: string[],
+        limit: number
+    ) =>
+        __TAURI_INVOKE<TrackedNonFriendFeedRowOutput[]>(
+            'app__tracked_non_friends_feed_list',
+            { ownerUserId, userIds, limit }
+        ),
+    appTrackedNonFriendsRecordSnapshot: (
+        input: TrackedNonFriendRecordSnapshotInput
+    ) =>
+        __TAURI_INVOKE<boolean>('app__tracked_non_friends_record_snapshot', {
+            input
+        }),
+    appManualRelationsList: (ownerUserId: string) =>
+        __TAURI_INVOKE<ManualRelationOutput[]>('app__manual_relations_list', {
+            ownerUserId
+        }),
+    appManualRelationsUpsert: (input: ManualRelationUpsertInput) =>
+        __TAURI_INVOKE<null>('app__manual_relations_upsert', { input }),
+    appManualRelationsRemove: (input: ManualRelationRemoveInput) =>
+        __TAURI_INVOKE<null>('app__manual_relations_remove', { input }),
+    appManualRelationsComputeSuggestions: (
+        ownerUserId: string,
+        candidateUserIds: string[]
+    ) =>
+        __TAURI_INVOKE<ManualRelationSuggestionOutput[]>(
+            'app__manual_relations_compute_suggestions',
+            { ownerUserId, candidateUserIds }
+        ),
+    appRelationshipTimelineDataGet: (ownerUserId: string) =>
+        __TAURI_INVOKE<RelationshipTimelineRowOutput[]>(
+            'app__relationship_timeline_data_get',
+            { ownerUserId }
+        ),
+    appHotWorldsList: (ownerUserId: string, days: number, limit: number) =>
+        __TAURI_INVOKE<HotWorldOutput[]>('app__hot_worlds_list', {
+            ownerUserId,
+            days,
+            limit
+        }),
+    appHotWorldFriendsList: (
+        ownerUserId: string,
+        worldId: string,
+        days: number
+    ) =>
+        __TAURI_INVOKE<HotWorldFriendOutput[]>('app__hot_world_friends_list', {
+            ownerUserId,
+            worldId,
+            days
+        }),
     appWorldGet: (input: WorldGetInput) =>
         __TAURI_INVOKE<HttpApiExecuteResponse>('app__world_get', { input }),
     appFileMetadataGet: (fileUrlOrId: string) =>
@@ -5747,6 +5816,21 @@ export type HostSessionProjection = {
     changedAt: string;
 };
 
+export type HotWorldFriendOutput = {
+    userId: string;
+    displayName: string;
+    visitCount: number;
+};
+
+export type HotWorldOutput = {
+    worldId: string;
+    worldName: string;
+    uniqueFriends: number;
+    visitCount: number;
+    prevUniqueFriends: number;
+    trend: string;
+};
+
 export type HttpApiExecuteResponse = {
     status: number;
     data: string;
@@ -6196,6 +6280,46 @@ export type MaintenanceTableSizesOutput = {
     event: number;
     external: number;
     resourceLoad: number;
+};
+
+export type ManualRelationOutput = {
+    userIdA: string;
+    userIdB: string;
+    relationType: string;
+    addedAt: string;
+};
+
+export type ManualRelationRemoveInput = {
+    ownerUserId: string;
+    userIdA: string;
+    userIdB: string;
+};
+
+export type ManualRelationSuggestionOutput = {
+    userIdA: string;
+    userIdB: string;
+    score: number;
+    key: string;
+    isAdded: boolean;
+    hardMatch: boolean;
+    count: number;
+    weightedCount: number | null;
+    densityBonus: number | null;
+    multiplierPct: number;
+    countMeAbsent: number;
+    countUnknown: number;
+    independentPct: number;
+    crossHostMatch: boolean;
+    daysObservedSpan: number;
+    startDate: string;
+    endDate: string;
+};
+
+export type ManualRelationUpsertInput = {
+    ownerUserId: string;
+    userIdA: string;
+    userIdB: string;
+    relationType: string;
 };
 
 export type McpInstallClient =
@@ -7135,6 +7259,14 @@ export type RegistryBackupSnapshot = {
     date: string;
 };
 
+export type RelationshipTimelineRowOutput = {
+    userId: string;
+    displayName: string;
+    day: string;
+    totalTime: number;
+    joinCount: number;
+};
+
 export type ReleaseStatusFilter = 'all' | 'hidden' | 'private' | 'public';
 
 export type RemoteModerationRow = {
@@ -7742,6 +7874,54 @@ export type ToolResultRecord = {
     /**  The user declined the approval card, so the call never ran. */
     denied?: boolean;
     screenshots?: AssistantScreenshots | null;
+};
+
+export type TrackedNonFriendChangeCountOutput = {
+    userId: string;
+    nameChanges: number;
+    bioChanges: number;
+};
+
+export type TrackedNonFriendFeedRowOutput = {
+    id: number;
+    createdAt: string;
+    kind: string;
+    userId: string;
+    displayName: string;
+    status: string;
+    statusDescription: string;
+    previousStatus: string;
+    previousStatusDescription: string;
+    bio: string;
+    previousBio: string;
+};
+
+export type TrackedNonFriendOutput = {
+    userId: string;
+    displayName: string;
+    addedAt: string;
+    location: string;
+};
+
+export type TrackedNonFriendRecordSnapshotInput = {
+    ownerUserId: string;
+    userId: string;
+    displayName: string;
+    status: string;
+    statusDescription: string;
+    bio: string;
+};
+
+export type TrackedNonFriendRemoveInput = {
+    ownerUserId: string;
+    userId: string;
+};
+
+export type TrackedNonFriendUpsertInput = {
+    ownerUserId: string;
+    userId: string;
+    displayName: string;
+    location: string;
 };
 
 export type TranslationOverrides = {

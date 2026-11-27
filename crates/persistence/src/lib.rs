@@ -33,6 +33,7 @@ pub mod screenshot_cache;
 pub mod screenshot_favorites;
 pub mod secrets;
 pub mod social_aggregates;
+pub mod social_extensions;
 pub mod storage;
 pub mod worlds;
 

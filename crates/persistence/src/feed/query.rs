@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::Value;
 
 use crate::common::{add_list_params, normalize_text, value_as_string};
+use crate::database::schema::ensure_user_store_tables;
 use crate::database::DatabaseService;
 use crate::realtime::{ensure_realtime_tables, normalize_user_table_prefix};
 use crate::Error;
@@ -18,6 +19,7 @@ fn query_feed_rows(
     let user_id = normalize_text(&query.user_id);
     let user_prefix = normalize_user_table_prefix(&user_id)?;
     ensure_realtime_tables(db, &user_prefix)?;
+    ensure_user_store_tables(db, &user_prefix)?;
 
     let mut params = HashMap::new();
     let max_entries = if query.max_entries > 0 {
@@ -58,7 +60,13 @@ fn query_feed_rows(
     } else {
         format!("AND user_id NOT IN ({})", excluded_placeholders.join(", "))
     };
-    let user_scope_query = format!("{vip_query} {scoped_query} {excluded_query}");
+    let nonfriend_exclusion_query = if scoped_placeholders.is_empty() {
+        format!("AND user_id NOT IN (SELECT user_id FROM {user_prefix}_tracked_nonfriends)")
+    } else {
+        String::new()
+    };
+    let user_scope_query =
+        format!("{vip_query} {scoped_query} {excluded_query} {nonfriend_exclusion_query}");
     let location_hidden_placeholders = add_list_params(
         &mut params,
         &query.location_hidden_user_ids,

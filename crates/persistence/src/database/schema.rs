@@ -284,6 +284,12 @@ fn ensure_user_store_statements(db: &DatabaseService, user_prefix: &str) -> Resu
         format!(
             "CREATE TABLE IF NOT EXISTS {user_prefix}_mutual_graph_meta (friend_id TEXT PRIMARY KEY, last_fetched_at TEXT, opted_out INTEGER DEFAULT 0, total_count INTEGER)"
         ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS {user_prefix}_tracked_nonfriends (user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT '', added_at TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '')"
+        ),
+        format!(
+            "CREATE TABLE IF NOT EXISTS {user_prefix}_manual_relations (user_id_a TEXT NOT NULL, user_id_b TEXT NOT NULL, relation_type TEXT NOT NULL DEFAULT 'friend', added_at TEXT NOT NULL DEFAULT '', PRIMARY KEY(user_id_a, user_id_b))"
+        ),
     ] {
         db.execute_non_query(&sql, &Default::default())?;
     }
