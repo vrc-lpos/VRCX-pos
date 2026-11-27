@@ -93,6 +93,13 @@ const navDefinitions = [
         routeName: 'friend-list'
     },
     {
+        key: 'tracked-non-friends',
+        icon: 'lucide:Users',
+        tooltip: 'tracked_nonfriends.title',
+        labelKey: 'tracked_nonfriends.title',
+        routeName: 'tracked-non-friends'
+    },
+    {
         key: 'moderation',
         icon: 'lucide:ShieldUser',
         tooltip: 'nav_tooltip.moderation',
@@ -126,6 +133,20 @@ const navDefinitions = [
         tooltip: 'view.charts.mutual_friend.tab_label',
         labelKey: 'view.charts.mutual_friend.tab_label',
         routeName: 'charts-mutual'
+    },
+    {
+        key: 'charts-timeline',
+        icon: 'lucide:ChartBar',
+        tooltip: 'relationship_timeline.title',
+        labelKey: 'relationship_timeline.title',
+        routeName: 'charts-timeline'
+    },
+    {
+        key: 'charts-hot-worlds',
+        icon: 'lucide:Compass',
+        tooltip: 'hot_worlds.title',
+        labelKey: 'hot_worlds.title',
+        routeName: 'charts-hot-worlds'
     },
     {
         key: 'tools',

@@ -224,6 +224,16 @@ export const protectedRoutes: AppRouteDefinition[] = [
         )
     },
     {
+        path: '/social/tracked-non-friends',
+        titleKey: 'tracked_nonfriends.title',
+        descriptionKey: 'tracked_nonfriends.description',
+        element: lazyRouteElement(
+            () =>
+                import('@/features/tracked-non-friends/TrackedNonFriendsPage'),
+            'TrackedNonFriendsPage'
+        )
+    },
+    {
         path: '/activity',
         titleKey: 'view.activity.title',
         descriptionKey: 'view.activity.description',
@@ -245,6 +255,24 @@ export const protectedRoutes: AppRouteDefinition[] = [
         element: lazyRouteElement(
             () => import('@/features/charts/MutualFriendsPage'),
             'MutualFriendsPage'
+        )
+    },
+    {
+        path: '/charts/timeline',
+        titleKey: 'relationship_timeline.title',
+        descriptionKey: 'relationship_timeline.description',
+        element: lazyRouteElement(
+            () => import('@/features/charts/RelationshipTimelinePage'),
+            'RelationshipTimelinePage'
+        )
+    },
+    {
+        path: '/charts/hot-worlds',
+        titleKey: 'hot_worlds.title',
+        descriptionKey: 'hot_worlds.description',
+        element: lazyRouteElement(
+            () => import('@/features/charts/HotWorldsPage'),
+            'HotWorldsPage'
         )
     },
     {

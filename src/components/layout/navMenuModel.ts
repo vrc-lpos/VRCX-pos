@@ -99,11 +99,14 @@ export const routePathByName = Object.freeze({
     'favorite-avatars': '/favorites/avatars',
     'friend-log': '/social/friend-log',
     'friend-list': '/social/friend-list',
+    'tracked-non-friends': '/social/tracked-non-friends',
     moderation: '/social/moderation',
     notification: '/notification',
     'my-avatars': '/my-avatars',
     activity: '/activity',
     'charts-mutual': '/charts/mutual',
+    'charts-timeline': '/charts/timeline',
+    'charts-hot-worlds': '/charts/hot-worlds',
     tools: '/tools',
     gallery: '/tools/gallery',
     inventory: '/tools/inventory',
@@ -162,12 +165,19 @@ export function createBaseDefaultNavLayout(t: TranslateKey): NavLayoutEntry[] {
             nameKey: 'nav_tooltip.social',
             name: t('nav_tooltip.social'),
             icon: 'lucide:ContactRound',
-            items: ['friend-log', 'friend-list', 'moderation']
+            items: [
+                'friend-log',
+                'friend-list',
+                'tracked-non-friends',
+                'moderation'
+            ]
         },
         { type: 'item', key: 'notification' },
         { type: 'item', key: 'my-avatars' },
         { type: 'item', key: 'activity' },
         { type: 'item', key: 'charts-mutual' },
+        { type: 'item', key: 'charts-timeline' },
+        { type: 'item', key: 'charts-hot-worlds' },
         { type: 'item', key: 'tools' }
     ];
 }
