@@ -29,6 +29,7 @@ import {
     statusOptions,
     type AutoAcceptInviteRequestValue
 } from '../toolsDialogUtils';
+import { AutoAcceptFriendRulesSection } from './AutoAcceptFriendRulesSection';
 import { CompactCheckList } from './AutomationRuleLayout';
 import { useFavoriteFriendGroupOptions } from './useFavoriteFriendGroupOptions';
 
@@ -233,6 +234,7 @@ export function InviteRulesTab({
                     />
                 </div>
             </FieldSet>
+            <AutoAcceptFriendRulesSection />
             <Alert>
                 <InfoIcon data-icon="inline-start" />
                 <AlertDescription>

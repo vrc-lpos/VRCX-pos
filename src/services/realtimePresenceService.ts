@@ -12,8 +12,10 @@ import { isRecord } from '@/shared/utils/record';
 import { useFeedLiveStore } from '@/state/feedLiveStore';
 import { useFriendRosterStore } from '@/state/friendRosterStore';
 import { useRuntimeStore } from '@/state/runtimeStore';
+import { useTrackedNonFriendsStore } from '@/state/trackedNonFriendsStore';
 import { useVrcNotificationStore } from '@/state/vrcNotificationStore';
 
+import { maybeAutoAcceptFriendRequestNotification } from './autoAcceptFriendRequestService';
 import { recordCurrentUserSnapshot } from './domainIngestionService';
 import { handleQueuedInstancePatch } from './realtimeInstanceQueueService';
 import {
@@ -206,6 +208,13 @@ function handleRealtimeFriendProjection(
         payload.friendLogChanged,
         payload.locationTimeSnapshot ?? undefined
     );
+    for (const entry of patchEntries) {
+        if (entry.userId) {
+            void useTrackedNonFriendsStore
+                .getState()
+                .handleFriendAdded(entry.userId);
+        }
+    }
 }
 
 export function handleRealtimeUserCacheProjection(
@@ -252,6 +261,14 @@ async function handleRealtimeNotificationProjection(
                 .rows.find((row) => row.id === notification.id) || notification;
         if (upsert.notifyMenu) {
             notifyNotificationMenu(mergedNotification);
+        }
+        if (
+            upsert.runAutomation &&
+            mergedNotification.type === 'friendRequest'
+        ) {
+            void maybeAutoAcceptFriendRequestNotification(
+                mergedNotification as unknown as Record<string, unknown>
+            );
         }
     }
 
