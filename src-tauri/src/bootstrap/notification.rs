@@ -137,6 +137,12 @@ pub(crate) fn show_auth_failure_notification_after_backend_start_error(
 }
 
 pub(crate) fn show_background_mode_started_notification(app: &tauri::AppHandle, state: &AppState) {
+    if !state
+        .runtime_host()
+        .config_bool("backgroundModeNotificationEnabled", false)
+    {
+        return;
+    }
     let labels = background_mode_notification_labels(state);
     if let Err(error) = app
         .notification()

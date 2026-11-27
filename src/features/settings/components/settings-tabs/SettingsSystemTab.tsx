@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { SettingsCard } from '@/components/layout/SettingsCard';
 import type { HostPlatform } from '@/platform/tauri/bindings';
+import configRepository from '@/repositories/configRepository';
 import { Badge } from '@/ui/shadcn/badge';
 import { Button } from '@/ui/shadcn/button';
 import { Switch } from '@/ui/shadcn/switch';
@@ -237,6 +239,7 @@ export function SettingsSystemTabContent({
                         </div>
                     </Field>
                 ) : null}
+                <BackgroundModeNotificationField />
                 {isWindows ? (
                     <Field
                         settingId="system.window.system-window-frame"
@@ -455,5 +458,51 @@ export function SettingsSystemTabContent({
                 </Field>
             </SettingsCard>
         </SettingsTabContent>
+    );
+}
+
+function BackgroundModeNotificationField() {
+    const { t } = useTranslation();
+    const [enabled, setEnabled] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        configRepository
+            .getBool('backgroundModeNotificationEnabled', false)
+            .then((val) => {
+                if (active) {
+                    setEnabled(Boolean(val));
+                }
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    function handleChange(checked: boolean) {
+        setEnabled(checked);
+        void configRepository
+            .setBool('backgroundModeNotificationEnabled', checked)
+            .catch(() => {});
+    }
+
+    return (
+        <Field
+            onReset={() => handleChange(false)}
+            label={t(
+                'view.settings.general.application.background_mode_notification',
+                { defaultValue: 'Background Mode Started Notification' }
+            )}
+            description={t(
+                'view.settings.general.application.background_mode_notification_description',
+                {
+                    defaultValue:
+                        'Show a system notification popup when VRCX-0 enters Background Mode (off by default).'
+                }
+            )}
+        >
+            <Switch checked={enabled} onCheckedChange={handleChange} />
+        </Field>
     );
 }
