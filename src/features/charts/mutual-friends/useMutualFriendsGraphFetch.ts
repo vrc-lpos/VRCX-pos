@@ -11,26 +11,47 @@ import { toast } from '@/services/toastService';
 import { useFriendRosterStore } from '@/state/friendRosterStore';
 import { useRoomMutualScanStore } from '@/state/roomMutualScanStore';
 import { useRuntimeStore } from '@/state/runtimeStore';
+import { useTrackedNonFriendsStore } from '@/state/trackedNonFriendsStore';
 
 interface GraphFetchOptions {
     currentUserId: string;
+    includeTrackedNonFriends?: boolean;
     reloadSnapshot: (detail: string, ownerUserId: string) => Promise<void>;
     setDetail: (detail: string) => void;
 }
 
-function readMutualGraphFriendIds(ownerUserId: string): string[] {
+function readMutualGraphFriendIds(
+    ownerUserId: string,
+    includeTrackedNonFriends: boolean
+): string[] {
     const roster = useFriendRosterStore.getState();
-    if (roster.currentUserId !== ownerUserId) {
-        return [];
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    if (roster.currentUserId === ownerUserId) {
+        for (const friendId of roster.orderedFriendIds) {
+            const id = roster.friendsById[friendId]?.id;
+            if (id && !seen.has(id)) {
+                seen.add(id);
+                ids.push(id);
+            }
+        }
     }
-
-    return roster.orderedFriendIds
-        .map((friendId) => roster.friendsById[friendId]?.id)
-        .filter((friendId): friendId is string => Boolean(friendId));
+    if (includeTrackedNonFriends) {
+        const tracked = useTrackedNonFriendsStore.getState().trackedList;
+        for (const entry of tracked) {
+            const id = entry.userId?.trim();
+            if (id && !seen.has(id)) {
+                seen.add(id);
+                ids.push(id);
+            }
+        }
+    }
+    return ids;
 }
 
 export function useMutualFriendsGraphFetch({
     currentUserId,
+    includeTrackedNonFriends = false,
     reloadSnapshot,
     setDetail
 }: GraphFetchOptions) {
@@ -153,7 +174,10 @@ export function useMutualFriendsGraphFetch({
         startRequestScopeRef.current = requestScope;
 
         try {
-            let friendIds = readMutualGraphFriendIds(ownerUserId);
+            let friendIds = readMutualGraphFriendIds(
+                ownerUserId,
+                includeTrackedNonFriends
+            );
             if (!friendIds.length) {
                 await bootstrapFriendRoster({
                     userId: ownerUserId,
@@ -170,7 +194,10 @@ export function useMutualFriendsGraphFetch({
                 ) {
                     return;
                 }
-                friendIds = readMutualGraphFriendIds(ownerUserId);
+                friendIds = readMutualGraphFriendIds(
+                    ownerUserId,
+                    includeTrackedNonFriends
+                );
                 if (!friendIds.length) {
                     toast.add({
                         type: 'info',

@@ -10,11 +10,12 @@ async function getSnapshot(userId: string): Promise<{
     snapshot: Map<string, string[]>;
     meta: Map<string, MutualGraphMeta>;
 }> {
-    const {
-        friendIds,
-        links,
-        meta: metaRows
-    } = await commands.appMutualGraphSnapshotGet(userId.trim());
+    const normalizedUserId = userId.trim();
+    const [{ friendIds, links, meta: metaRows }, manualRelations] =
+        await Promise.all([
+            commands.appMutualGraphSnapshotGet(normalizedUserId),
+            commands.appManualRelationsList(normalizedUserId).catch(() => [])
+        ]);
 
     const snapshot = new Map<string, string[]>();
     const meta = new Map<string, MutualGraphMeta>();
@@ -35,6 +36,24 @@ async function getSnapshot(userId: string): Promise<{
         const mutualIds = snapshot.get(friendId) ?? [];
         mutualIds.push(mutualId);
         snapshot.set(friendId, mutualIds);
+    }
+
+    for (const rel of manualRelations) {
+        const a = rel.userIdA?.trim();
+        const b = rel.userIdB?.trim();
+        if (!a || !b || a === b) {
+            continue;
+        }
+        const listA = snapshot.get(a) ?? [];
+        if (!listA.includes(b)) {
+            listA.push(b);
+            snapshot.set(a, listA);
+        }
+        const listB = snapshot.get(b) ?? [];
+        if (!listB.includes(a)) {
+            listB.push(a);
+            snapshot.set(b, listB);
+        }
     }
 
     for (const row of metaRows) {

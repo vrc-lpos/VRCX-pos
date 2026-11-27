@@ -26,6 +26,7 @@ import { userImage } from '@/services/entityMediaService';
 import { toast } from '@/services/toastService';
 import { useModalStore } from '@/state/modalStore';
 import { useMutualGraphRevisionStore } from '@/state/mutualGraphRevisionStore';
+import { useTrackedNonFriendsStore } from '@/state/trackedNonFriendsStore';
 
 import { useMutualFriendsGraphFetch } from './useMutualFriendsGraphFetch';
 import { useMutualFriendsRuntime } from './useMutualFriendsRuntime';
@@ -33,10 +34,34 @@ import { useMutualFriendsSnapshot } from './useMutualFriendsSnapshot';
 import { useMutualFriendsViewFilters } from './useMutualFriendsViewFilters';
 
 const NODE_IMAGE_RESOLUTION = 128;
+const INCLUDE_TRACKED_STORAGE_KEY = 'vrcx0_mutual_include_tracked_nonfriends';
+
+function readIncludeTrackedDefault(): boolean {
+    try {
+        const raw = localStorage.getItem(INCLUDE_TRACKED_STORAGE_KEY);
+        return raw === null ? true : raw === 'true';
+    } catch {
+        return true;
+    }
+}
 
 export function useMutualFriendsPageState() {
     const { t } = useTranslation();
     const confirm = useModalStore((state) => state.confirm);
+    const trackedList = useTrackedNonFriendsStore((state) => state.trackedList);
+    const loadTrackedNonFriends = useTrackedNonFriendsStore(
+        (state) => state.loadTrackedNonFriends
+    );
+    const [includeTrackedNonFriends, setIncludeTrackedState] =
+        useState<boolean>(readIncludeTrackedDefault);
+    const setIncludeTrackedNonFriends = useCallback((next: boolean) => {
+        setIncludeTrackedState(next);
+        try {
+            localStorage.setItem(INCLUDE_TRACKED_STORAGE_KEY, String(next));
+        } catch {
+            // Ignore storage errors
+        }
+    }, []);
     const {
         currentUserId,
         friendsById,
@@ -75,7 +100,10 @@ export function useMutualFriendsPageState() {
 
     useEffect(() => {
         currentUserIdRef.current = currentUserId;
-    }, [currentUserId]);
+        if (currentUserId) {
+            void loadTrackedNonFriends(currentUserId);
+        }
+    }, [currentUserId, loadTrackedNonFriends]);
 
     const snapshot = useMutualFriendsSnapshot({
         currentUserId,
@@ -83,17 +111,40 @@ export function useMutualFriendsPageState() {
         reloadToken: reloadToken + backfillRevision
     });
 
+    const mergedLabelsById = useMemo(() => {
+        const labels: Record<string, string> = { ...friendLabelsById };
+        for (const entry of trackedList) {
+            if (entry.userId && entry.displayName && !labels[entry.userId]) {
+                labels[entry.userId] = entry.displayName;
+            }
+        }
+        return labels;
+    }, [friendLabelsById, trackedList]);
+
+    const effectiveExcludedFriendIds = useMemo(() => {
+        if (includeTrackedNonFriends) {
+            return excludedFriendIds;
+        }
+        const hiddenNonFriends = trackedList
+            .map((entry) => entry.userId)
+            .filter((id) => Boolean(id) && !friendsById[id]);
+        if (!hiddenNonFriends.length) {
+            return excludedFriendIds;
+        }
+        return [...excludedFriendIds, ...hiddenNonFriends];
+    }, [excludedFriendIds, friendsById, includeTrackedNonFriends, trackedList]);
+
     const baseGraph = useMemo(
         () =>
             buildMutualFriendsBaseGraph(
                 snapshot.snapshotData.snapshot,
                 snapshot.snapshotData.meta,
-                friendLabelsById,
-                excludedFriendIds
+                mergedLabelsById,
+                effectiveExcludedFriendIds
             ),
         [
-            excludedFriendIds,
-            friendLabelsById,
+            effectiveExcludedFriendIds,
+            mergedLabelsById,
             snapshot.snapshotData.meta,
             snapshot.snapshotData.snapshot
         ]
@@ -219,6 +270,7 @@ export function useMutualFriendsPageState() {
     const { fetchProgress, handleCancelFetch, handleFetchGraph } =
         useMutualFriendsGraphFetch({
             currentUserId,
+            includeTrackedNonFriends,
             reloadSnapshot: snapshot.reloadSnapshot,
             setDetail: snapshot.setDetail
         });
@@ -300,6 +352,7 @@ export function useMutualFriendsPageState() {
             resetLayoutSettings,
             clearSelection: () => handleSelectNode(''),
             setMinDegree,
+            setIncludeTrackedNonFriends,
             setSearchQuery,
             toggleCrossCommunityOnly,
             toggleExcludedFriendId,
@@ -345,7 +398,9 @@ export function useMutualFriendsPageState() {
         },
         view: {
             crossCommunityOnly,
-            filters
+            filters,
+            includeTrackedNonFriends,
+            trackedNonFriendsCount: trackedList.length
         }
     };
 }

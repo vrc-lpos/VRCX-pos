@@ -21,6 +21,7 @@ import {
     SheetTitle,
     SheetTrigger
 } from '@/ui/shadcn/sheet';
+import { Switch } from '@/ui/shadcn/switch';
 
 function SettingsStat({ label, value }: { label: string; value: number }) {
     return (
@@ -45,23 +46,29 @@ export function MutualFriendsSettingsSheet({
     edgeCount,
     excludePickerOptions,
     excludedFriendIds,
+    includeTrackedNonFriends,
     layoutSettings,
     nodeCount,
     onExcludedFriendIdsChange,
+    onIncludeTrackedNonFriendsChange,
     onResetLayoutSettings,
-    setLayoutSetting
+    setLayoutSetting,
+    trackedNonFriendsCount
 }: {
     edgeCount: number;
     excludePickerOptions: MutualFriendPickerOption[];
     excludedFriendIds: string[];
+    includeTrackedNonFriends: boolean;
     layoutSettings: MutualFriendsLayoutSettings;
     nodeCount: number;
     onExcludedFriendIdsChange: (next: string[]) => void;
+    onIncludeTrackedNonFriendsChange: (next: boolean) => void;
     onResetLayoutSettings: () => void;
     setLayoutSetting: (
         key: MutualFriendsLayoutSettingKey,
         value: number
     ) => void;
+    trackedNonFriendsCount: number;
 }) {
     const { t } = useTranslation();
 
@@ -113,6 +120,33 @@ export function MutualFriendsSettingsSheet({
                                     'view.charts.mutual_friend.settings.stat_hidden'
                                 )}
                                 value={excludedFriendIds.length}
+                            />
+                        </div>
+
+                        <Separator />
+
+                        <div className="flex items-start justify-between gap-3 rounded-lg border p-3 text-xs">
+                            <div className="min-w-0">
+                                <div className="font-medium">
+                                    {t(
+                                        'manual_relations.include_tracked_nonfriends'
+                                    )}{' '}
+                                    ({trackedNonFriendsCount})
+                                </div>
+                                <p className="text-muted-foreground mt-0.5 text-[11px]">
+                                    {t(
+                                        'manual_relations.include_tracked_nonfriends_desc'
+                                    )}
+                                </p>
+                            </div>
+                            <Switch
+                                aria-label={t(
+                                    'manual_relations.include_tracked_nonfriends'
+                                )}
+                                checked={includeTrackedNonFriends}
+                                onCheckedChange={
+                                    onIncludeTrackedNonFriendsChange
+                                }
                             />
                         </div>
 

@@ -1,6 +1,12 @@
+import { Link2Icon } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import { PageScaffold } from '@/components/layout/PageScaffold';
 import { useRoomMutualScanStore } from '@/state/roomMutualScanStore';
+import { Button } from '@/ui/shadcn/button';
 
+import { ManualRelationsDialog } from './components/mutual-friends/ManualRelationsDialog';
 import { MutualFriendsAutoFetch } from './components/mutual-friends/MutualFriendsAutoFetch';
 import { MutualFriendsHud } from './components/mutual-friends/MutualFriendsHud';
 import { MutualFriendsLegend } from './components/mutual-friends/MutualFriendsLegend';
@@ -13,6 +19,8 @@ import {
 import { useMutualFriendsPageState } from './mutual-friends/useMutualFriendsPageState';
 
 export function MutualFriendsPage() {
+    const { t } = useTranslation();
+    const [manualRelationsOpen, setManualRelationsOpen] = useState(false);
     const {
         actions,
         exclusions,
@@ -43,6 +51,11 @@ export function MutualFriendsPage() {
                 currentUserId={graph.currentUserId}
                 onFetch={actions.fetchGraph}
             />
+            <ManualRelationsDialog
+                open={manualRelationsOpen}
+                onOpenChange={setManualRelationsOpen}
+                onChanged={actions.refreshPage}
+            />
             <div className="relative min-h-0 flex-1 overflow-hidden">
                 <div ref={setGraphElementRef} className="absolute inset-0" />
 
@@ -58,6 +71,18 @@ export function MutualFriendsPage() {
                     onRefreshPage={actions.refreshPage}
                     onSearchQueryChange={actions.setSearchQuery}
                     searchQuery={view.filters.searchQuery}
+                    manualRelationsSlot={
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!graph.currentUserId}
+                            onClick={() => setManualRelationsOpen(true)}
+                        >
+                            <Link2Icon className="mr-1.5 size-3.5" />
+                            {t('manual_relations.title')}
+                        </Button>
+                    }
                     settingsSlot={
                         <MutualFriendsSettingsSheet
                             edgeCount={graph.edgeCount}
@@ -65,13 +90,20 @@ export function MutualFriendsPage() {
                                 exclusions.excludePickerOptions
                             }
                             excludedFriendIds={exclusions.excludedFriendIds}
+                            includeTrackedNonFriends={
+                                view.includeTrackedNonFriends
+                            }
                             layoutSettings={layout.layoutSettings}
                             nodeCount={graph.nodeCount}
                             onExcludedFriendIdsChange={
                                 exclusions.setExcludedFriendIds
                             }
+                            onIncludeTrackedNonFriendsChange={
+                                actions.setIncludeTrackedNonFriends
+                            }
                             onResetLayoutSettings={actions.resetLayoutSettings}
                             setLayoutSetting={layout.setLayoutSetting}
+                            trackedNonFriendsCount={view.trackedNonFriendsCount}
                         />
                     }
                 />

@@ -55,6 +55,7 @@ export function MutualFriendsHud({
     onRefreshPage,
     onSearchQueryChange,
     searchQuery,
+    manualRelationsSlot,
     settingsSlot
 }: {
     baseNodeCount: number;
@@ -66,6 +67,7 @@ export function MutualFriendsHud({
     onRefreshPage: () => void;
     onSearchQueryChange: (value: string) => void;
     searchQuery: string;
+    manualRelationsSlot?: ReactNode;
     settingsSlot: ReactNode;
 }) {
     const { t } = useTranslation();
@@ -134,6 +136,7 @@ export function MutualFriendsHud({
                             ) : null}
                         </div>
                     ) : null}
+                    {manualRelationsSlot}
                 </MutualFriendsSurface>
 
                 {fetchProgress.isFetching ? (
