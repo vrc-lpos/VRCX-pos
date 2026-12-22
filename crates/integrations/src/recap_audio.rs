@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
@@ -7,9 +5,6 @@ use reqwest::Client;
 use serde::Deserialize;
 
 pub const RECAP_AUDIO_ENDPOINT: &str = "";
-const CLIENT_HEADER: &str = "X-VRCX-0-Client";
-const MANIFEST_TIMEOUT: Duration = Duration::from_secs(15);
-const FILE_TIMEOUT: Duration = Duration::from_secs(60);
 const NONCE_LEN: usize = 12;
 const FILE_HASH_LEN: usize = 16;
 
@@ -45,8 +40,11 @@ pub struct RecapAudioManifestTrack {
 
 #[derive(Clone)]
 pub struct RecapAudioClient {
+    #[allow(dead_code)]
     http: Client,
+    #[allow(dead_code)]
     endpoint: String,
+    #[allow(dead_code)]
     client_version: String,
 }
 

@@ -58,9 +58,54 @@ jobs:
                   echo "release_name=VRCX-0 ${tag}" >> "$GITHUB_OUTPUT"
                   echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
 
+    verify-gates:
+        name: Verify CI & Privacy Gates
+        needs: prepare
+        runs-on: ubuntu-24.04
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: ./.github/actions/setup-node
+
+            - name: Block upstream vrcx-0.dev domains and release endpoints
+              run: |
+                  set -euo pipefail
+                  # Fail if any active production code references vrcx-0.dev
+                  if git grep -inE 'https?://[^"'\'' ]*vrcx-0\.dev' -- src/ src-tauri/ crates/ ':!*.test.*' ':!*/tests/*' ':!*/tests.rs' ':!crates/runtime-host-desktop/src/deep_link.rs'; then
+                      echo "::error::Active vrcx-0.dev URL found in production source code!" >&2
+                      exit 1
+                  fi
+                  # Fail if updater endpoints point back to upstream Map1en/VRCX-0
+                  if git grep -in 'Map1en/VRCX-0/releases' -- src/shared/constants/settings.ts crates/outbound-adapters/src/github_release_catalog.rs src-tauri/tauri.conf.json; then
+                      echo "::error::Updater endpoint points to upstream Map1en/VRCX-0 instead of vrc-lpos/VRCX-pos!" >&2
+                      exit 1
+                  fi
+
+            - name: Frontend TypeScript check
+              run: npx tsc --noEmit
+
+            - name: Frontend production build check
+              run: npx vite build
+
+            - uses: ./.github/actions/setup-linux-tauri
+              with:
+                  mode: ci
+
+            - uses: ./.github/actions/setup-rust
+              with:
+                  cache-key: release-linux-clippy
+                  save-cache: true
+
+            - name: Rust clippy check (warnings denied)
+              run: npm run rust:clippy:ci
+
+            - name: Rust core & contract tests
+              run: cargo test --locked -p vrcx-0-contracts -p vrcx-0-integrations -p vrcx-0-application
+
     build-windows:
         name: Build Windows (x64)
-        needs: prepare
+        needs: [prepare, verify-gates]
         runs-on: windows-latest
         timeout-minutes: 45
         defaults:
