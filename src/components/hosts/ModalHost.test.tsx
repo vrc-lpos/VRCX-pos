@@ -21,8 +21,7 @@ vi.mock('react-i18next', () => ({
             ({
                 'dialog.alertdialog.cancel': '取消',
                 'dialog.alertdialog.confirm': '确认',
-                'dialog.alertdialog.ok': '确定',
-                'dialog.tools.label.prompt_value': '请输入内容'
+                'dialog.alertdialog.ok': '确定'
             })[key] ?? key
     })
 }));
@@ -166,6 +165,7 @@ describe('ModalHost', () => {
 
         expect(screen.getByRole('button', { name: '取消' })).toBeTruthy();
         expect(screen.getByRole('button', { name: '确认' })).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: '延迟时间' })).toBeTruthy();
 
         void useModalStore.getState().prompt({
             title: '自定义操作',
@@ -241,5 +241,29 @@ describe('ModalHost', () => {
         );
 
         expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('reveals alert details on request', async () => {
+        void useModalStore.getState().alert({
+            title: 'Database read error',
+            description: 'Back up your data.',
+            details: 'open cache db: database disk image is malformed'
+        });
+
+        render(<ModalHost />);
+
+        expect(
+            screen.queryByText(
+                'open cache db: database disk image is malformed'
+            )
+        ).toBeNull();
+        fireEvent.click(
+            screen.getByRole('button', { name: 'dialog.alertdialog.details' })
+        );
+        expect(
+            await screen.findByText(
+                'open cache db: database disk image is malformed'
+            )
+        ).toBeTruthy();
     });
 });

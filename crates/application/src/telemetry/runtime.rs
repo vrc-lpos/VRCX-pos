@@ -69,6 +69,12 @@ impl TelemetryRuntime {
 
     pub fn record_event(&self, _event: TelemetryClientEvent) {}
 
+    pub fn record_events(&self, _events: Vec<TelemetryClientEvent>) {}
+
+    pub fn current_page(&self) -> Option<String> {
+        None
+    }
+
     pub fn record_avatar_search_failure(&self, _provider_url: &str, _status: i32) {}
 
     pub async fn shutdown_flush(&self) {}

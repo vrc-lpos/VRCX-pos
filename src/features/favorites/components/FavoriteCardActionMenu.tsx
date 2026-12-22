@@ -215,7 +215,7 @@ export function FavoriteCardActionMenu({
                         </DropdownMenuGroup>
                     </>
                 ) : null}
-                {item.kind === 'friend' ? (
+                {item.kind === 'friend' && !item.isNonFriend ? (
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuGroup>

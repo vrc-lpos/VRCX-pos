@@ -253,7 +253,7 @@ export function PresenceRoomRulesDialog({
                         {t(`${I18N_ROOT}.room_status_rules_description`)}
                     </DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="min-h-0 flex-1">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     <div className="px-4 pb-4">
                         <ContextRulesTab
                             loading={loading}
@@ -263,7 +263,7 @@ export function PresenceRoomRulesDialog({
                             }}
                         />
                     </div>
-                </ScrollArea>
+                </div>
             </DialogContent>
         </Dialog>
     );
@@ -359,7 +359,7 @@ export function PresenceInviteRequestsDialog({
                         )}
                     </DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="min-h-0 flex-1">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     <div className="px-4 pb-4">
                         <InviteRulesTab
                             values={values}
@@ -367,7 +367,7 @@ export function PresenceInviteRequestsDialog({
                             onSaveValue={saveValue}
                         />
                     </div>
-                </ScrollArea>
+                </div>
             </DialogContent>
         </Dialog>
     );

@@ -31,9 +31,7 @@ import { commands } from '@/platform/tauri/bindings';
 import { publishPreferenceChanged } from '@/shared/events/preferenceEvents';
 
 import avatarProfileRepository from './avatarProfileRepository';
-import avatarSearchProviderRepository, {
-    AvatarProviderBlockedError
-} from './avatarSearchProviderRepository';
+import avatarSearchProviderRepository from './avatarSearchProviderRepository';
 import configRepository from './configRepository';
 
 const DEFAULT_PROVIDER = 'https://api.avtrdb.com/v3/avatar/search/vrcx';
@@ -54,8 +52,7 @@ describe('AvatarSearchProviderRepository', () => {
         vi.mocked(configRepository.has).mockResolvedValue(true);
         vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
             status: 200,
-            data: '[]',
-            raw: [],
+            avatars: [],
             serverBlocked: false
         });
         vi.mocked(avatarProfileRepository.normalize).mockImplementation(
@@ -129,17 +126,9 @@ describe('AvatarSearchProviderRepository', () => {
     });
 
     it('builds provider search requests and deduplicates normalized avatar ids', async () => {
-        vi.mocked(configRepository.getString).mockImplementation(
-            (key: string, fallback: ConfigFallback = '') => {
-                if (key === 'id') {
-                    return Promise.resolve('client-id');
-                }
-                return Promise.resolve(String(fallback ?? ''));
-            }
-        );
         vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
             status: 200,
-            data: JSON.stringify([
+            avatars: [
                 {
                     Id: 'avtr_alpha',
                     Name: 'Alpha',
@@ -156,8 +145,7 @@ describe('AvatarSearchProviderRepository', () => {
                     CreatedAt: '2024-01-01T00:00:00Z',
                     updatedAt: '2024-01-02T00:00:00Z'
                 }
-            ]),
-            raw: { provider: true },
+            ],
             serverBlocked: false
         });
 
@@ -174,9 +162,8 @@ describe('AvatarSearchProviderRepository', () => {
         );
         expect(url.searchParams.get('search')).toBe('alpha');
         expect(url.searchParams.get('n')).toBe('5000');
-        expect(request).toMatchObject({
-            vrcxId: 'client-id'
-        });
+        expect(Object.keys(request)).toEqual(['url']);
+        expect(configRepository.setString).not.toHaveBeenCalled();
         expect(avatarProfileRepository.normalize).toHaveBeenNthCalledWith(
             1,
             expect.objectContaining({
@@ -190,20 +177,37 @@ describe('AvatarSearchProviderRepository', () => {
         expect(result).toMatchObject({
             provider: 'https://avatars.example.test/search',
             query: 'alpha',
-            status: 200,
-            raw: { provider: true }
+            status: 200
         });
         expect(
             (result.avatars as NormalizedAvatar[]).map((avatar) => avatar.id)
         ).toEqual(['avtr_alpha', 'avtr_beta']);
     });
 
-    it('rejects with a blocked error when the provider server blocks the request', async () => {
+    it.each([
+        { status: 403, serverBlocked: true },
+        { status: 451, serverBlocked: false }
+    ])(
+        'rejects with status $status and blocked=$serverBlocked when the provider fails',
+        async ({ status, serverBlocked }) => {
+            vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue(
+                { status, avatars: null, serverBlocked }
+            );
+
+            await expect(
+                avatarSearchProviderRepository.search({
+                    provider: DEFAULT_PROVIDER,
+                    query: 'alpha'
+                })
+            ).rejects.toMatchObject({ status, blocked: serverBlocked });
+        }
+    );
+
+    it('rejects a successful response without an avatar array', async () => {
         vi.mocked(commands.appExternalApiAvatarSearchGet).mockResolvedValue({
-            status: 403,
-            data: '<html>challenge-platform</html>',
-            raw: {},
-            serverBlocked: true
+            status: 200,
+            avatars: null,
+            serverBlocked: false
         });
 
         await expect(
@@ -211,7 +215,7 @@ describe('AvatarSearchProviderRepository', () => {
                 provider: DEFAULT_PROVIDER,
                 query: 'alpha'
             })
-        ).rejects.toBeInstanceOf(AvatarProviderBlockedError);
+        ).rejects.toThrow('unsupported response');
     });
 
     it('persists the default provider list when no provider list is configured', async () => {

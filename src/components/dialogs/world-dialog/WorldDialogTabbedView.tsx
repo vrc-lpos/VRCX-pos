@@ -51,6 +51,8 @@ import {
 import { WorldDialogOverviewSection } from './WorldDialogHeaderSection';
 import {
     buildWorldDialogDisplayInstanceRows,
+    friendOnlyWorldInstanceRows,
+    instanceRowCreatorUserId,
     worldDialogInstanceViewer
 } from './worldDialogInstanceRows';
 import { WorldDialogTabPanels } from './WorldDialogTabPanels';
@@ -261,7 +263,21 @@ export function WorldDialogTabbedView({
     const [creatorGroupsById, setCreatorGroupsById] = useState<
         Record<string, GroupProfileRecord>
     >({});
-    const instanceRows = useMemo(() => resolveInstanceRows(world), [world]);
+    const listedInstanceRows = useMemo(
+        () => resolveInstanceRows(world),
+        [world]
+    );
+    const instanceRows = useMemo(
+        () => [
+            ...listedInstanceRows,
+            ...friendOnlyWorldInstanceRows({
+                friendsById,
+                instanceRows: listedInstanceRows,
+                world
+            })
+        ],
+        [friendsById, listedInstanceRows, world]
+    );
     const instanceDetailTargets = useMemo(() => {
         const targetsByLocation = new Map<
             string,
@@ -304,6 +320,7 @@ export function WorldDialogTabbedView({
         return {
             ...instance,
             ref: detail,
+            creatorUserId: instanceRowCreatorUserId(instance, detail),
             userCount: firstKnownValue(
                 detail.n_users,
                 detail.userCount,

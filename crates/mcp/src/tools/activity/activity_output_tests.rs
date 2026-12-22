@@ -199,9 +199,6 @@ fn test_server_with_game_context(
         ),
         event_bus.clone(),
     );
-    let realtime_stores = vrcx_0_application_realtime::RealtimeStores::shared(Arc::new(
-        vrcx_0_outbound_adapters::PersistenceRealtimeStore::new(Arc::clone(&db)),
-    ));
     let realtime_transport: Arc<dyn vrcx_0_application_realtime::RealtimeTransport> =
         Arc::new(vrcx_0_outbound_adapters::VrchatRealtimeTransport::new(
             db.db_path().to_path_buf(),
@@ -210,7 +207,9 @@ fn test_server_with_game_context(
         ));
     let realtime_runtime = Arc::new(RealtimeHostRuntime::new(
         RealtimeHostRuntimeDeps {
-            stores: realtime_stores,
+            store: Arc::new(vrcx_0_outbound_adapters::PersistenceRealtimeStore::new(
+                Arc::clone(&db),
+            )),
             config: Arc::new(vrcx_0_outbound_adapters::LocalConfigStore::new(
                 Arc::clone(&db),
                 Arc::clone(&storage),
@@ -773,4 +772,23 @@ fn back_to_back_instance_stays_count_as_one_play_session() {
     assert_eq!(output.total_minutes, 60);
     assert_eq!(output.session_count, 1);
     assert_eq!(output.longest_session_minutes, 60);
+}
+
+#[test]
+fn timeline_bucket_accepts_day_synonyms_and_rejects_unknown() {
+    for raw in ["day", "daily", "Days"] {
+        let params: ActivityTimelineParams =
+            serde_json::from_value(serde_json::json!({ "bucket": raw })).unwrap();
+        assert_eq!(params.bucket, ActivityTimelineBucketParam::Day, "{raw}");
+    }
+    let weekday: ActivityTimelineParams =
+        serde_json::from_value(serde_json::json!({ "bucket": "weekday" })).unwrap();
+    assert_eq!(weekday.bucket, ActivityTimelineBucketParam::DayOfWeek);
+
+    let error = serde_json::from_value::<ActivityTimelineParams>(
+        serde_json::json!({ "bucket": "fortnight" }),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("day"), "unexpected error: {error}");
 }

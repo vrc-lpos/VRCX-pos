@@ -1,89 +1,78 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
-    Arc, Mutex, MutexGuard,
+    Arc, Mutex,
 };
 use std::time::{Duration, Instant};
 use vrcx_0_application_core::RuntimeOperationStatus;
 
-use crate::ancillary_snapshot::{ancillary_runtime_snapshot, AncillaryRuntimeSnapshot};
 use crate::app_launcher::start_app_launcher_snapshot_events;
 use crate::avatar::DesktopAvatarRuntime;
 use crate::context::DesktopRuntimeServicesDeps;
 use crate::data_dir::DesktopDataDirRuntime;
-use crate::desktop_widget::is_desktop_widget_config_key;
 use crate::external_api::ExternalApiRuntime;
 use crate::group::DesktopGroupRuntime;
 use crate::integration_api::DesktopIntegrationApiRuntime;
+use crate::legacy_migration::cleanup_legacy_updater_files;
 use crate::local_data::LocalDataRuntime;
 use crate::media::DesktopMediaRuntime;
-use crate::notification::{NotificationDoNotDisturbMode, NotificationDoNotDisturbSnapshot};
 use crate::privacy_lock::PrivacyLockRuntime;
 use crate::profile_backup::DesktopProfileBackupRuntime;
 use crate::screenshot::DesktopScreenshotRuntime;
 use crate::social::DesktopSocialRuntime;
-use crate::vr_overlay::{DesktopVrOverlayRuntime, VrOverlayRuntimeSnapshot};
+use crate::vr_overlay::DesktopVrOverlayRuntime;
 use crate::{
     DesktopDatabaseUpgradeRuntime, DesktopLegacyMigrationRuntime, DesktopRuntimeServices,
     GameClientHostRuntime, GameLogHostRuntime, HostFileAccess, HostGameProcessMonitorActions,
     HostRegistryBackupActions, LogWatcher,
 };
-use serde_json::Value;
-use vrcx_0_application::auth::{
-    AutoLoginOutcome, AutoLoginStartInput, LoginSessionCancelInput, LoginSessionEnd,
-    LoginSessionRespondInput, LoginSessionStartInput, LoginSessionState, SavedAuthSnapshot,
-    VrchatConfigRuntime,
-};
-use vrcx_0_application::collections::{
-    get_or_create_share_owner_token, register_world_open_share, share_collection_create,
-    ShareCollectionCreateInput, ShareCollectionCreateResult, ShareCollectionDeps,
-    SharedCollectionImportStartInput, SharedCollectionImportStatus,
-};
-use vrcx_0_application::favorites::{
-    FavoriteBulkRemoveInput, FavoriteBulkRemoveResult, FavoriteCacheSnapshotInput,
-    FavoriteImportStartInput, FavoriteImportStatus, FavoriteTransferSelectionInput,
-    FavoriteTransferSelectionResult,
-};
+use vrcx_0_application::auth::VrchatConfigRuntime;
 use vrcx_0_application::game::InstanceLaunchRuntime;
 use vrcx_0_application::profile::{
     AppUpdateBuildInfo, AppUpdateRuntime, BackgroundImageService, CommunityThemeService,
 };
 use vrcx_0_application::remote::{VrchatRemoteFacade, WorldRemoteRuntime};
-use vrcx_0_application::social::{
-    CurrentUserMutationRuntime, GroupBanImportStartInput, GroupBanImportStatus,
-};
+use vrcx_0_application::social::CurrentUserMutationRuntime;
 use vrcx_0_application::telemetry::TelemetryRuntime;
 use vrcx_0_application_core::{
     BackendRuntimeMode, BackendRuntimePhase, BackendRuntimeStatusPublisher,
-    BackendRuntimeTelemetryKind, ConfigStore, FriendProfileLoadStatusPayload, GameProcessEvent,
-    GameProcessEventSink, GuiRuntimeMode, RuntimeEventSink, RuntimeTaskExecutor,
-    SessionHostRuntime, TaskStopToken, VrcStatusSnapshot,
+    BackendRuntimeTelemetryKind, ConfigStore, GameProcessEvent, GameProcessEventSink,
+    RuntimeTaskExecutor, SessionHostRuntime, TaskStopToken,
 };
 use vrcx_0_application_game::{
-    PresenceAutomationRuleKind, ProcessMonitor, RegistryBackupExport,
-    RegistryBackupMaintenanceMode, RegistryBackupMaintenanceResult, RegistryBackupSnapshot,
+    ProcessMonitor, RegistryBackupMaintenanceMode, RegistryBackupMaintenanceResult,
 };
-use vrcx_0_application_realtime::RealtimeTransportStartResult;
 use vrcx_0_composition::{
-    BackendRuntimeCombinedSnapshot, Result, RuntimeHostDesktopAssemblyDeps, RuntimeHostOptions,
-    RuntimeHostProfile, RuntimeHostProfileExtension, RuntimeHostState, RuntimeHostStateBuilder,
+    Result, RuntimeHostDesktopAssemblyDeps, RuntimeHostOptions, RuntimeHostProfile,
+    RuntimeHostProfileExtension, RuntimeHostState, RuntimeHostStateBuilder,
 };
 use vrcx_0_contracts::InstanceRosterObserver;
-use vrcx_0_core::json::RawJson;
-use vrcx_0_host_desktop::auto_launch::{
-    normalize_app_launcher_entries, AppLauncherEntry, AppLauncherSnapshot, AutoAppLaunchManager,
-    APP_LAUNCHER_ENABLED_CONFIG_KEY, APP_LAUNCHER_ENTRIES_CONFIG_KEY,
-};
+use vrcx_0_host_desktop::auto_launch::AutoAppLaunchManager;
 use vrcx_0_host_desktop::discord_rpc::DiscordRpc;
 use vrcx_0_host_desktop::host_capabilities::{
     current_host_capabilities, is_host_capability_available, HostCapability,
 };
-use vrcx_0_persistence::legacy_migration::cleanup_legacy_updater_files;
 use vrcx_0_persistence::screenshot_cache::MetadataCacheDb;
 use vrcx_0_platform::app_paths::AppDataDirResolution;
 
+mod annual_recap;
+mod app_update;
+mod appearance;
 mod assembly;
+mod auth;
+mod automation;
 mod background_ticks;
+mod collections;
+mod config;
+mod favorites;
+mod friends;
+mod game;
+mod host_files;
+mod lifecycle;
+mod notifications;
+mod registry_backup;
+mod social_ops;
+mod telemetry;
 
 use background_ticks::{
     run_background_discord_tick, run_background_presence_tick, BackgroundTickContext,
@@ -313,6 +302,7 @@ impl DesktopRuntimeHostState {
             &game,
             &desktop,
             &wiring.profile_config,
+            wiring.screenshot_directories,
         );
         assembly::desktop::attach_desktop_realtime(
             &runtime,
@@ -358,148 +348,8 @@ impl DesktopRuntimeHostState {
         })
     }
 
-    pub fn start_telemetry_runtime(&self) {
-        self.desktop.telemetry.start();
-    }
-
-    pub fn start_game_services(&self) {
-        self.extension.start_game_services(&self.runtime);
-    }
-
-    pub fn start_desktop_services(&self) {
-        self.extension.start_desktop_services(&self.runtime);
-    }
-
-    pub fn set_notification_desktop_notifier(
-        &self,
-        notifier: Arc<dyn crate::notification::DesktopNotifier>,
-    ) {
-        self.desktop
-            .services
-            .set_notification_desktop_notifier(notifier);
-    }
-
-    pub fn register_host_file_access(&self, path: impl AsRef<std::path::Path>) {
-        self.desktop.host_file_access.register_path(path);
-    }
-
-    pub fn is_game_running(&self) -> bool {
-        self.game.process_monitor.is_game_running()
-    }
-
-    pub fn current_player_list_snapshot(
-        &self,
-        requested_location: &str,
-    ) -> vrcx_0_application_game::PlayerListSnapshotOutput {
-        let snapshot =
-            if self.is_game_running() && !self.desktop.services.game_isolation().is_enabled() {
-                self.desktop.services.game_log_snapshot()
-            } else {
-                Arc::new(vrcx_0_application_game::RuntimeSnapshot::default())
-            };
-        vrcx_0_application_game::player_list_runtime_snapshot(&snapshot, requested_location)
-    }
-
-    pub fn current_log_location_snapshot(
-        &self,
-    ) -> Option<vrcx_0_application_game::LogLocationSnapshot> {
-        if self.desktop.services.game_isolation().is_enabled() {
-            return None;
-        }
-        self.game.log_watcher.current_location_snapshot()
-    }
-
-    pub fn now_playing_snapshot(&self) -> vrcx_0_application_game::NowPlayingSnapshot {
-        if self.desktop.services.game_isolation().is_enabled() {
-            return vrcx_0_application_game::NowPlayingSnapshot::default();
-        }
-        self.desktop.services.now_playing().as_ref().clone()
-    }
-
-    pub fn set_game_log_persistence_disabled(&self, disabled: bool) -> Result<()> {
-        self.game
-            .game_log_runtime
-            .set_persistence_disabled(&self.game.log_watcher, disabled)
-    }
-
     pub fn tts_engine(&self) -> Arc<dyn vrcx_0_host_desktop::tts::TtsEngine> {
         self.desktop.services.tts()
-    }
-
-    pub fn background_image_projection(
-        &self,
-    ) -> vrcx_0_application::profile::BackgroundImageProjection {
-        self.desktop.background_image.projection()
-    }
-
-    pub async fn configure_background_image(
-        &self,
-        input: vrcx_0_application::profile::BackgroundImageConfigureInput,
-    ) -> Result<vrcx_0_application::profile::BackgroundImageProjection> {
-        Ok(self
-            .desktop
-            .community_theme
-            .configure_background_image(input)
-            .await?)
-    }
-
-    pub async fn refresh_background_image(
-        &self,
-        force: bool,
-    ) -> Result<vrcx_0_application::profile::BackgroundImageProjection> {
-        Ok(self
-            .desktop
-            .community_theme
-            .refresh_background_image(force)
-            .await?)
-    }
-
-    pub async fn initialize_community_theme(
-        &self,
-    ) -> Result<vrcx_0_application::profile::CommunityThemeProjection> {
-        Ok(self.desktop.community_theme.initialize().await?)
-    }
-
-    pub async fn community_theme_catalog(
-        &self,
-    ) -> Result<vrcx_0_application::profile::CommunityThemeCatalog> {
-        Ok(self.desktop.community_theme.load_catalog().await?)
-    }
-
-    pub async fn community_theme_stats(
-        &self,
-    ) -> Result<vrcx_0_application::profile::CommunityThemeStatsById> {
-        Ok(self.desktop.community_theme.load_stats().await?)
-    }
-
-    pub async fn configure_community_theme(
-        &self,
-        input: vrcx_0_application::profile::CommunityThemeConfigureInput,
-    ) -> Result<vrcx_0_application::profile::CommunityThemeProjection> {
-        Ok(self.desktop.community_theme.configure(input).await?)
-    }
-
-    pub async fn report_community_theme_install(&self, theme_id: &str) -> bool {
-        self.desktop.community_theme.report_install(theme_id).await
-    }
-
-    pub fn record_telemetry_event(
-        &self,
-        event: vrcx_0_application::telemetry::TelemetryClientEvent,
-    ) {
-        self.desktop.telemetry.record_event(event);
-    }
-
-    pub async fn submit_telemetry_feedback(&self, content: &str) -> Result<()> {
-        self.desktop
-            .telemetry
-            .submit_feedback(content)
-            .await
-            .map_err(|error| vrcx_0_application_core::Error::Custom(error.to_string()).into())
-    }
-
-    pub async fn shutdown_telemetry_flush(&self) {
-        self.desktop.telemetry.shutdown_flush().await;
     }
 
     pub async fn leave_feed_logger(&self) {
@@ -508,48 +358,6 @@ impl DesktopRuntimeHostState {
 
     pub fn feed_logger(&self) -> &Arc<crate::feed_logger::DesktopFeedLoggerRuntime> {
         &self.desktop.feed_logger
-    }
-
-    pub async fn check_for_app_update(
-        &self,
-    ) -> vrcx_0_application::profile::AppUpdateStatusSnapshot {
-        self.desktop.app_update.check_now().await
-    }
-
-    pub async fn latest_app_update_release_for_channel(
-        &self,
-        channel: vrcx_0_application::profile::AppUpdateChannel,
-    ) -> Result<Option<vrcx_0_application::profile::AppUpdateReleaseSnapshot>> {
-        Ok(self
-            .desktop
-            .app_update
-            .latest_release_for_channel(channel)
-            .await?)
-    }
-
-    pub fn app_update_download_status(
-        &self,
-    ) -> vrcx_0_application::profile::AppUpdateDownloadStatusSnapshot {
-        self.desktop.app_update.download_status()
-    }
-
-    pub(crate) fn app_update_hydration_snapshot(
-        &self,
-    ) -> vrcx_0_application::profile::AppUpdateStatusSnapshot {
-        self.desktop.app_update.hydration_snapshot()
-    }
-
-    pub(crate) fn game_client_debug_logging_status(
-        &self,
-    ) -> Option<vrcx_0_application_game::DebugLoggingOutcome> {
-        self.game.game_client_runtime.debug_logging_outcome()
-    }
-
-    pub async fn install_app_update(
-        &self,
-        version: &str,
-    ) -> Result<vrcx_0_application_core::UpdaterMetadata> {
-        Ok(self.desktop.app_update.install(version).await?)
     }
 
     pub fn integration_api(&self) -> &DesktopIntegrationApiRuntime {
@@ -580,6 +388,29 @@ impl DesktopRuntimeHostState {
         &self.local_data
     }
 
+    pub fn current_friend_ids(
+        &self,
+        owner: &vrcx_0_core::OwnerId,
+    ) -> Option<std::collections::HashSet<String>> {
+        let realtime = self.runtime.realtime_runtime();
+        let snapshot = realtime.current_user_snapshot()?;
+        if snapshot.get("id").and_then(serde_json::Value::as_str) != Some(owner.as_str()) {
+            return None;
+        }
+        realtime.friend_roster_snapshot()?;
+        Some(realtime.friend_user_ids_snapshot().as_ref().clone())
+    }
+
+    pub fn home_world_id(&self, owner: &vrcx_0_core::OwnerId) -> Option<String> {
+        let snapshot = self.runtime.realtime_runtime().current_user_snapshot()?;
+        if snapshot.get("id").and_then(serde_json::Value::as_str) != Some(owner.as_str()) {
+            return None;
+        }
+        let home = snapshot.get("homeLocation")?.as_str()?;
+        let world_id = vrcx_0_core::location::world_id_from_location(home);
+        (!world_id.is_empty()).then_some(world_id)
+    }
+
     pub fn data_dir(&self) -> &DesktopDataDirRuntime {
         &self.data_dir
     }
@@ -590,262 +421,6 @@ impl DesktopRuntimeHostState {
 
     pub fn groups(&self) -> &DesktopGroupRuntime {
         &self.groups
-    }
-
-    pub async fn get_user_via_cache(
-        &self,
-        user_id: String,
-        force: bool,
-        dialog: bool,
-        is_friend: Option<bool>,
-    ) -> Result<vrcx_0_contracts::vrchat_api::VrchatResponse> {
-        let command = "app__vrchat_user_get";
-        let diagnostics = self.runtime.desktop_assembly().diagnostics();
-        diagnostics.record_command(
-            command,
-            RuntimeOperationStatus::Running,
-            format!("Getting user {user_id}."),
-        );
-        let result = self
-            .runtime
-            .realtime_runtime()
-            .get_user_via_cache(
-                vrcx_0_core::vrchat_endpoints::VRCHAT_API_DEFAULT_ENDPOINT.into(),
-                user_id,
-                force,
-                dialog,
-                is_friend,
-            )
-            .await;
-        match &result {
-            Ok(response) => diagnostics.record_command(
-                command,
-                RuntimeOperationStatus::Ok,
-                format!("status={}", response.status),
-            ),
-            Err(error) => diagnostics.record_command(
-                command,
-                RuntimeOperationStatus::Error,
-                error.to_string(),
-            ),
-        }
-        Ok(result?)
-    }
-
-    pub async fn favorite_add_remote(
-        &self,
-        input: vrcx_0_application::favorites::FavoriteRemoteAddInput,
-    ) -> Result<vrcx_0_contracts::vrchat_api::VrchatResponse> {
-        Ok(self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .add_remote("Remote favorite mutation", input)
-            .await?)
-    }
-
-    pub async fn favorite_delete_remote(
-        &self,
-        input: vrcx_0_application::favorites::FavoriteRemoteDeleteInput,
-    ) -> Result<vrcx_0_contracts::vrchat_api::VrchatResponse> {
-        Ok(self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .delete_remote("Remote favorite mutation", input)
-            .await?)
-    }
-
-    pub async fn favorite_group_save_remote(
-        &self,
-        input: vrcx_0_application::favorites::FavoriteRemoteGroupSaveInput,
-    ) -> Result<vrcx_0_contracts::vrchat_api::VrchatResponse> {
-        Ok(self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .save_remote_group("Remote favorite mutation", input)
-            .await?)
-    }
-
-    pub async fn favorite_group_clear_remote(
-        &self,
-        input: vrcx_0_application::favorites::FavoriteRemoteGroupClearInput,
-    ) -> Result<vrcx_0_contracts::vrchat_api::VrchatResponse> {
-        Ok(self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .clear_remote_group("Remote favorite mutation", input)
-            .await?)
-    }
-
-    pub fn favorite_local_group_create(
-        &self,
-        kind: vrcx_0_application_core::FavoriteEntityKind,
-        group_name: String,
-    ) -> Result<vrcx_0_application::favorites::LocalFavoriteGroupWrite> {
-        Ok(self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .create_local_group(kind, group_name)?)
-    }
-
-    pub fn favorite_local_group_rename(
-        &self,
-        kind: vrcx_0_application_core::FavoriteEntityKind,
-        group_name: String,
-        new_group_name: String,
-    ) -> Result<vrcx_0_application::favorites::LocalFavoriteGroupWrite> {
-        let write = self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .rename_local_group(kind, group_name.clone(), new_group_name.clone())?;
-        let config = self.runtime.desktop_assembly().config_store();
-        vrcx_0_application_game::presence_automation_local_group_renamed(
-            config.as_ref(),
-            kind,
-            &group_name,
-            &new_group_name,
-        )?;
-        if kind == vrcx_0_application_core::FavoriteEntityKind::Friend {
-            self.desktop
-                .services
-                .rename_local_favorite_group_in_activity_filters(&group_name, &new_group_name)?;
-        }
-        Ok(write)
-    }
-
-    pub fn favorite_local_group_delete(
-        &self,
-        kind: vrcx_0_application_core::FavoriteEntityKind,
-        group_name: String,
-    ) -> Result<vrcx_0_application::favorites::LocalFavoriteGroupWrite> {
-        Ok(self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .delete_local_group(kind, group_name)?)
-    }
-
-    pub fn favorite_local_group_reorder(
-        &self,
-        kind: vrcx_0_application_core::FavoriteEntityKind,
-        group_names: Vec<String>,
-    ) -> Result<Vec<String>> {
-        Ok(self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .reorder_local_groups(kind, group_names)?)
-    }
-
-    pub fn favorite_local_reorder(
-        &self,
-        kind: vrcx_0_application_core::FavoriteEntityKind,
-        group_name: String,
-        entity_ids: Vec<String>,
-    ) -> Result<i64> {
-        Ok(self
-            .runtime
-            .desktop_assembly()
-            .favorite_mutations()
-            .reorder_local(kind, group_name, entity_ids)?)
-    }
-
-    pub fn favorite_import_start(
-        &self,
-        input: FavoriteImportStartInput,
-    ) -> Result<FavoriteImportStatus> {
-        Ok(self.runtime.favorite_import().start(input)?)
-    }
-
-    pub fn favorite_import_status(&self) -> FavoriteImportStatus {
-        self.runtime.favorite_import().status()
-    }
-
-    pub fn favorite_import_cancel(&self) -> FavoriteImportStatus {
-        self.runtime.favorite_import().cancel()
-    }
-
-    pub fn favorite_import_dismiss(&self, run_id: &str) -> bool {
-        self.runtime.favorite_import().dismiss(run_id)
-    }
-
-    pub fn group_ban_import_start(
-        &self,
-        input: GroupBanImportStartInput,
-    ) -> Result<GroupBanImportStatus> {
-        Ok(self.runtime.group_ban_import().start(input)?)
-    }
-
-    pub fn group_ban_import_status(&self) -> GroupBanImportStatus {
-        self.runtime.group_ban_import().status()
-    }
-
-    pub fn group_ban_import_cancel(&self) -> GroupBanImportStatus {
-        self.runtime.group_ban_import().cancel()
-    }
-
-    pub async fn persist_favorite_cache_snapshot(
-        &self,
-        input: FavoriteCacheSnapshotInput,
-    ) -> Result<bool> {
-        let entity = input.entity.clone();
-        let refreshes_world_card = matches!(
-            input.kind,
-            vrcx_0_application::favorites::FavoriteCacheKind::World
-        );
-        let assembly = self.runtime.desktop_assembly();
-        let scope = assembly.auth_scope().snapshot();
-        let written = vrcx_0_application::favorites::persist_favorite_cache_snapshot(
-            assembly.world_cache(),
-            assembly.avatar_cache(),
-            &scope.current_user_id,
-            &scope.endpoint,
-            input,
-        )?;
-        if written && refreshes_world_card {
-            self.favorite_details
-                .refresh_world_card(entity.as_value())
-                .await;
-        }
-        Ok(written)
-    }
-
-    pub async fn refresh_local_world_favorite_details(
-        &self,
-    ) -> Result<vrcx_0_application::favorites::LocalWorldDetailsRefreshOutput> {
-        let output = self
-            .local_data
-            .favorite_local_world_details_refresh()
-            .await?;
-        self.favorite_details.invalidate_world_cards().await;
-        Ok(output)
-    }
-
-    pub async fn hydrate_favorite_details(
-        &self,
-        input: vrcx_0_application::favorites::FavoriteDetailsHydrateInput,
-    ) -> Result<vrcx_0_application::favorites::FavoriteDetailsHydrateOutput> {
-        let expected_scope = self.require_active_scope("Batch action")?;
-        Ok(self.favorite_details.hydrate(input, expected_scope).await?)
-    }
-
-    pub async fn quick_search(
-        &self,
-        input: vrcx_0_application::social::QuickSearchQueryInput,
-    ) -> Result<vrcx_0_application::social::QuickSearchQueryOutput> {
-        Ok(self
-            .quick_search
-            .query(input, self.friend_snapshot())
-            .await?)
-    }
-
-    pub fn invalidate_quick_search_working_set(&self) {
-        self.quick_search.invalidate_remote_working_set();
     }
 
     pub fn social(&self) -> &DesktopSocialRuntime {
@@ -861,11 +436,20 @@ impl DesktopRuntimeHostState {
     }
 
     pub fn mcp_runtime(&self, caller: vrcx_0_mcp::McpCaller) -> vrcx_0_mcp::McpRuntime {
-        mcp_runtime_for(&self.runtime, self.mcp_chatbox(), caller)
+        mcp_runtime_for(
+            &self.runtime,
+            self.mcp_chatbox(),
+            self.screenshots.directories().clone(),
+            caller,
+        )
     }
 
     pub fn assistant_controller_deps(&self) -> vrcx_0_assistant::AssistantControllerDeps {
-        assistant_controller_deps_for(&self.runtime, self.mcp_chatbox())
+        assistant_controller_deps_for(
+            &self.runtime,
+            self.mcp_chatbox(),
+            self.screenshots.directories().clone(),
+        )
     }
 
     fn mcp_chatbox(&self) -> vrcx_0_mcp::McpChatbox {
@@ -1695,6 +1279,7 @@ impl DesktopRuntimeHostState {
             .unwrap_or(fallback)
     }
 
+
     pub fn external_api(&self) -> &ExternalApiRuntime {
         &self.external_api
     }
@@ -1711,63 +1296,6 @@ impl DesktopRuntimeHostState {
         &self.vrchat_config
     }
 
-    pub fn request_discord_reconcile(&self) -> u64 {
-        self.extension
-            .discord_reconcile_generation
-            .fetch_add(1, Ordering::AcqRel)
-            .saturating_add(1)
-    }
-
-    pub fn app_launcher_snapshot(&self) -> AppLauncherSnapshot {
-        self.game.auto_launch.snapshot()
-    }
-
-    pub fn set_vr_overlay_enabled(&self, enabled: bool) -> Result<VrOverlayRuntimeSnapshot> {
-        self.desktop.vr_overlay_runtime.set_enabled(enabled)
-    }
-
-    pub fn set_vr_overlay_test_mode(&self, test_mode: bool) -> Result<VrOverlayRuntimeSnapshot> {
-        self.desktop.vr_overlay_runtime.set_test_mode(test_mode)
-    }
-
-    pub fn config_set_values(
-        &self,
-        entries: Vec<vrcx_0_contracts::ConfigWriteEntry>,
-    ) -> Result<()> {
-        let touches_desktop_widget = entries
-            .iter()
-            .any(|entry| is_desktop_widget_config_key(&entry.key));
-        self.local_data.config_set_values(entries)?;
-        self.desktop.services.reload_overlay_activity_filters();
-        self.desktop.vr_overlay_runtime.mark_config_dirty();
-        if touches_desktop_widget {
-            self.desktop.desktop_widget.reload_settings();
-        }
-        Ok(())
-    }
-
-    pub fn config_remove_value(&self, key: String) -> Result<i64> {
-        let touches_desktop_widget = is_desktop_widget_config_key(&key);
-        let removed = self.local_data.config_remove_value(key)?;
-        self.desktop.services.reload_overlay_activity_filters();
-        self.desktop.vr_overlay_runtime.mark_config_dirty();
-        if touches_desktop_widget {
-            self.desktop.desktop_widget.reload_settings();
-        }
-        Ok(removed)
-    }
-
-    pub fn game_isolation_snapshot(&self) -> crate::GameIsolationSnapshot {
-        self.desktop.services.game_isolation().snapshot()
-    }
-
-    pub fn set_game_isolation_enabled(
-        &self,
-        enabled: bool,
-    ) -> vrcx_0_application_core::Result<crate::GameIsolationSnapshot> {
-        self.desktop.services.game_isolation().set_enabled(enabled)
-    }
-
     pub fn chatbox(&self) -> Arc<crate::chatbox::ChatboxRuntime> {
         self.desktop.services.chatbox()
     }
@@ -1780,183 +1308,8 @@ impl DesktopRuntimeHostState {
         Arc::clone(&self.desktop.desktop_widget)
     }
 
-    pub async fn ancillary_runtime_snapshot(&self) -> AncillaryRuntimeSnapshot {
-        ancillary_runtime_snapshot(self).await
-    }
-
     pub fn privacy_lock(&self) -> Arc<PrivacyLockRuntime> {
         self.desktop.services.privacy_lock()
-    }
-
-    pub fn notification_do_not_disturb_snapshot(&self) -> NotificationDoNotDisturbSnapshot {
-        self.desktop
-            .services
-            .notification_do_not_disturb()
-            .snapshot()
-    }
-
-    pub fn set_notification_do_not_disturb_mode(
-        &self,
-        mode: NotificationDoNotDisturbMode,
-    ) -> Result<NotificationDoNotDisturbSnapshot> {
-        let snapshot = self
-            .desktop
-            .services
-            .notification_do_not_disturb()
-            .set_mode(mode)?;
-        if snapshot.mode != NotificationDoNotDisturbMode::Off {
-            self.desktop.vr_overlay_runtime.clear_hmd_notifications();
-        }
-        Ok(snapshot)
-    }
-
-    pub fn set_app_launcher_enabled(&self, enabled: bool) -> Result<AppLauncherSnapshot> {
-        self.runtime
-            .desktop_assembly()
-            .config_store()
-            .set_bool(APP_LAUNCHER_ENABLED_CONFIG_KEY, enabled)?;
-        Ok(self.game.auto_launch.set_enabled(enabled))
-    }
-
-    pub fn set_app_launcher_entries(
-        &self,
-        entries: Vec<AppLauncherEntry>,
-    ) -> Result<AppLauncherSnapshot> {
-        let entries = normalize_app_launcher_entries(entries);
-        self.runtime.desktop_assembly().config_store().set_json(
-            APP_LAUNCHER_ENTRIES_CONFIG_KEY,
-            &serde_json::to_value(&entries)?,
-        )?;
-        Ok(self.game.auto_launch.set_entries(entries))
-    }
-
-    pub fn set_app_launcher_entry_enabled(
-        &self,
-        entry_id: &str,
-        enabled: bool,
-    ) -> Result<AppLauncherSnapshot> {
-        let config = self.runtime.desktop_assembly().config_store();
-        Ok(self
-            .game
-            .auto_launch
-            .set_entry_enabled(entry_id, enabled, |entries| {
-                config.set_json(
-                    APP_LAUNCHER_ENTRIES_CONFIG_KEY,
-                    &serde_json::to_value(entries)?,
-                )
-            })?)
-    }
-
-    pub fn test_app_launcher_entry(&self, entry_id: &str) -> Result<AppLauncherSnapshot> {
-        self.game
-            .auto_launch
-            .test_entry(entry_id)
-            .map_err(|error| vrcx_0_application_core::Error::Custom(error).into())
-    }
-
-    pub fn stop_app_launcher_test_run(&self, run_id: &str) -> Result<AppLauncherSnapshot> {
-        self.game
-            .auto_launch
-            .stop_test_run(run_id)
-            .map_err(|error| vrcx_0_application_core::Error::Custom(error).into())
-    }
-
-    pub fn registry_backup(&self) -> RegistryBackupRuntime {
-        RegistryBackupRuntime {
-            config: self.runtime.desktop_assembly().config_store(),
-            state: Arc::clone(&self.extension.registry_backup_state),
-        }
-    }
-}
-
-#[derive(Clone)]
-pub struct RegistryBackupRuntime {
-    config: Arc<dyn vrcx_0_application_core::ConfigStore>,
-    state: Arc<Mutex<RegistryBackupMaintenanceState>>,
-}
-
-impl RegistryBackupRuntime {
-    pub fn list(&self) -> Result<Vec<RegistryBackupSnapshot>> {
-        self.with_store(|store| vrcx_0_application_game::registry_backup_list(store))
-    }
-
-    pub fn create(&self, name: &str) -> Result<Vec<RegistryBackupSnapshot>> {
-        self.with_store(|store| {
-            vrcx_0_application_game::registry_backup_create(store, &HostRegistryBackupActions, name)
-        })
-    }
-
-    pub fn restore(&self, key: &str) -> Result<RegistryBackupSnapshot> {
-        self.with_store(|store| {
-            vrcx_0_application_game::registry_backup_restore(store, &HostRegistryBackupActions, key)
-        })
-    }
-
-    pub fn delete(&self, key: &str) -> Result<Vec<RegistryBackupSnapshot>> {
-        self.with_store(|store| vrcx_0_application_game::registry_backup_delete(store, key))
-    }
-
-    pub fn prepare_export(&self, key: &str) -> Result<RegistryBackupExport> {
-        self.with_store(|store| vrcx_0_application_game::registry_backup_prepare_export(store, key))
-    }
-
-    pub fn import_from_file(&self, path: &Path) -> Result<()> {
-        let json =
-            vrcx_0_host_desktop::vrchat_registry::read_reg_json_file(&path.to_string_lossy())?;
-        self.with_store(|store| {
-            vrcx_0_application_game::registry_backup_import_json(
-                store,
-                &HostRegistryBackupActions,
-                &json,
-            )
-        })
-    }
-
-    pub fn maintenance_run(
-        &self,
-        reason: &str,
-        mode: RegistryBackupMaintenanceMode,
-    ) -> Result<RegistryBackupMaintenanceResult> {
-        let mut state = self.acquire_lock()?;
-        let store = self.config.as_ref();
-        Ok(run_coordinated_registry_backup_maintenance(
-            &mut state,
-            Instant::now(),
-            mode,
-            || {
-                vrcx_0_application_game::registry_backup_maintenance_run(
-                    store,
-                    &HostRegistryBackupActions,
-                    mode,
-                    reason,
-                )
-            },
-            || {
-                vrcx_0_application_game::registry_backup_foreground_followup(
-                    store,
-                    &HostRegistryBackupActions,
-                )
-            },
-        )?)
-    }
-
-    fn with_store<T>(
-        &self,
-        operation: impl FnOnce(
-            &dyn vrcx_0_application_core::ConfigStore,
-        ) -> vrcx_0_application_core::Result<T>,
-    ) -> Result<T> {
-        let _guard = self.acquire_lock()?;
-        Ok(operation(self.config.as_ref())?)
-    }
-
-    fn acquire_lock(&self) -> Result<MutexGuard<'_, RegistryBackupMaintenanceState>> {
-        self.state.lock().map_err(|error| {
-            vrcx_0_application_core::Error::Custom(format!(
-                "registry backup lock poisoned: {error}"
-            ))
-            .into()
-        })
     }
 }
 
@@ -2127,10 +1480,16 @@ impl DesktopRuntimeProfileExtension {
                 vrcx_0_application_core::BackendRuntimeGameLogStatus::Unavailable,
             );
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         if is_host_capability_available(HostCapability::GameLogWatcher) {
-            match vrcx_0_host_desktop::vrchat_paths::discover_linux_vrchat_log_paths() {
-                Ok(paths) => {
+            #[cfg(target_os = "linux")]
+            let running_message = "Linux GameLog watcher is active.";
+            #[cfg(target_os = "macos")]
+            let running_message = "macOS GameLog watcher is active.";
+            match vrcx_0_host_desktop::vrchat_paths::discover_wine_vrchat_log_paths()
+                .map(|paths| paths.app_data)
+            {
+                Ok(log_dir) => {
                     if let Err(error) = self
                         .game
                         .game_log_runtime
@@ -2138,13 +1497,11 @@ impl DesktopRuntimeProfileExtension {
                     {
                         tracing::warn!("failed to prime GameLog watcher from runtime DB: {error}");
                     }
-                    self.game
-                        .log_watcher
-                        .start_without_process_monitor(paths.app_data);
+                    self.game.log_watcher.start_without_process_monitor(log_dir);
                     state
                         .desktop_assembly()
                         .background_jobs()
-                        .mark_running("gameLogWatcher", "Linux GameLog watcher is active.");
+                        .mark_running("gameLogWatcher", running_message);
                     emit_game_log_watcher_status(
                         state,
                         vrcx_0_application_core::BackendRuntimeGameLogStatus::Running,
@@ -2164,9 +1521,7 @@ impl DesktopRuntimeProfileExtension {
                     );
                 }
             }
-        }
-        #[cfg(target_os = "linux")]
-        if !is_host_capability_available(HostCapability::GameLogWatcher) {
+        } else {
             state.desktop_assembly().background_jobs().register_job(
                 "gameLogWatcher",
                 "rust-host",
@@ -2183,7 +1538,7 @@ impl DesktopRuntimeProfileExtension {
                 vrcx_0_application_core::BackendRuntimeGameLogStatus::Unavailable,
             );
         }
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
         {
             let _ = _capabilities;
             state.desktop_assembly().background_jobs().register_job(
@@ -2241,11 +1596,38 @@ impl DesktopRuntimeProfileExtension {
             move |stop_token| {
                 let cadence = Duration::from_secs(REGISTRY_BACKUP_MAINTENANCE_CADENCE_SECONDS);
                 let sleep_chunk = Duration::from_secs(5);
+                let wait_for_next_run = || {
+                    let mut remaining = cadence;
+                    while remaining > Duration::ZERO {
+                        if stop_token.is_stop_requested()
+                            || !is_background_registry_maintenance_active(&backend_runtime)
+                        {
+                            return false;
+                        }
+                        let chunk = remaining.min(sleep_chunk);
+                        std::thread::sleep(chunk);
+                        remaining = remaining.saturating_sub(chunk);
+                    }
+                    true
+                };
                 loop {
                     if stop_token.is_stop_requested()
                         || !is_background_registry_maintenance_active(&backend_runtime)
                     {
                         break;
+                    }
+                    if !is_host_capability_available(HostCapability::RegistryPrefs) {
+                        background_jobs.register_job(
+                            REGISTRY_BACKUP_MAINTENANCE_JOB,
+                            "rust-host",
+                            Some(REGISTRY_BACKUP_MAINTENANCE_CADENCE_SECONDS),
+                            RuntimeOperationStatus::Unavailable,
+                            "Registry backup maintenance is unavailable on this platform.",
+                        );
+                        if !wait_for_next_run() {
+                            break;
+                        }
+                        continue;
                     }
                     background_jobs.mark_running(
                         REGISTRY_BACKUP_MAINTENANCE_JOB,
@@ -2311,21 +1693,8 @@ impl DesktopRuntimeProfileExtension {
                             );
                         }
                     }
-                    let mut remaining = cadence;
-                    while remaining > Duration::ZERO {
-                        if stop_token.is_stop_requested()
-                            || !is_background_registry_maintenance_active(&backend_runtime)
-                        {
-                            running.store(false, Ordering::Release);
-                            background_jobs.mark_completed(
-                                REGISTRY_BACKUP_MAINTENANCE_JOB,
-                                "Background registry backup maintenance stopped.",
-                            );
-                            return;
-                        }
-                        let chunk = remaining.min(sleep_chunk);
-                        std::thread::sleep(chunk);
-                        remaining = remaining.saturating_sub(chunk);
+                    if !wait_for_next_run() {
+                        break;
                     }
                 }
                 running.store(false, Ordering::Release);
@@ -2717,6 +2086,7 @@ fn emit_profile_background_output(
 pub(crate) fn mcp_runtime_for(
     runtime: &RuntimeHostState,
     chatbox: vrcx_0_mcp::McpChatbox,
+    screenshot_directories: vrcx_0_outbound_adapters::screenshots::ScreenshotDirectories,
     caller: vrcx_0_mcp::McpCaller,
 ) -> vrcx_0_mcp::McpRuntime {
     let db = runtime.database();
@@ -2754,7 +2124,7 @@ pub(crate) fn mcp_runtime_for(
             )),
             screenshots: Arc::new(crate::mcp_adapters::DesktopMcpScreenshotAdapter::new(
                 runtime.paths().app_data.join("metadataCache.db"),
-                vrcx_0_host_desktop::vrchat_paths::vrchat_photos_location(),
+                screenshot_directories,
             )),
             chatbox,
             favorite_mutations: assembly.favorite_mutations().clone(),
@@ -2767,6 +2137,7 @@ pub(crate) fn mcp_runtime_for(
 pub(crate) fn assistant_controller_deps_for(
     runtime: &RuntimeHostState,
     chatbox: vrcx_0_mcp::McpChatbox,
+    screenshot_directories: vrcx_0_outbound_adapters::screenshots::ScreenshotDirectories,
 ) -> vrcx_0_assistant::AssistantControllerDeps {
     let assembly = runtime.desktop_assembly();
     vrcx_0_assistant::AssistantControllerDeps {
@@ -2777,7 +2148,12 @@ pub(crate) fn assistant_controller_deps_for(
         proxy_url: runtime.web_client().proxy_url().map(str::to_string),
         bus: assembly.event_bus().clone(),
         tasks: assembly.tasks().clone(),
-        mcp_runtime: mcp_runtime_for(runtime, chatbox, vrcx_0_mcp::McpCaller::Assistant),
+        mcp_runtime: mcp_runtime_for(
+            runtime,
+            chatbox,
+            screenshot_directories,
+            vrcx_0_mcp::McpCaller::Assistant,
+        ),
         session_persistence: Arc::new(
             crate::assistant_adapters::DesktopAssistantSessionPersistenceAdapter::new(Arc::clone(
                 runtime.database(),

@@ -6,8 +6,9 @@ use vrcx_0_application_game::{
     PlayerModerationLookup,
 };
 use vrcx_0_contracts::game_log::{
-    GameLogJoinLeaveSnapshot, GameLogLocationSnapshot, GameLogWriteBatch, GameLogWriteCount,
-    PreviousInstanceEventRow, SessionEventRow, SessionLocationSegmentRow, SessionPlayerDurationRow,
+    GameLogJoinLeaveSnapshot, GameLogLocationSnapshot, GameLogVisitSpan, GameLogWriteBatch,
+    GameLogWriteCount, PreviousInstanceEventRow, SessionEventRow, SessionLocationSegmentRow,
+    SessionPlayerDurationRow,
 };
 use vrcx_0_core::OwnerId;
 use vrcx_0_persistence::{game_log, local_moderation, DatabaseService};
@@ -19,6 +20,12 @@ pub(crate) struct PersistenceGameStateStore {
 impl PersistenceGameStateStore {
     pub(crate) fn new(db: Arc<DatabaseService>) -> Self {
         Self { db }
+    }
+
+    pub(crate) fn screenshot_history_accounts(
+        &self,
+    ) -> vrcx_0_application_core::Result<std::collections::BTreeMap<String, String>> {
+        Ok(game_log::screenshot_history_accounts(self.db.as_ref())?)
     }
 }
 
@@ -91,6 +98,14 @@ impl GameLogSessionQueries for PersistenceGameStateStore {
 }
 
 impl GameLogLocationQueries for PersistenceGameStateStore {
+    fn visit_span_at(
+        &self,
+        owner: &OwnerId,
+        at: &str,
+    ) -> vrcx_0_application_core::Result<Option<GameLogVisitSpan>> {
+        Ok(game_log::get_visit_span_at(self.db.as_ref(), owner, at)?)
+    }
+
     fn location_before_or_at(
         &self,
         owner: &OwnerId,
@@ -174,11 +189,11 @@ impl LocationGroupNameFiller for PersistenceGameStateStore {
 }
 
 impl FavoriteFriendGroupLookup for PersistenceGameStateStore {
-    fn favorite_friend_group_names_for_users(
+    fn favorite_friend_group_ids_for_users(
         &self,
         owner: &OwnerId,
         user_ids: &[String],
-    ) -> vrcx_0_application_core::Result<Vec<String>> {
+    ) -> vrcx_0_application_core::Result<Vec<i64>> {
         let user_ids = user_ids
             .iter()
             .map(String::as_str)
@@ -191,8 +206,7 @@ impl FavoriteFriendGroupLookup for PersistenceGameStateStore {
         .into_iter()
         .filter_map(|row| {
             let user_id = row.user_id.unwrap_or_default();
-            (!row.group_name.is_empty() && user_ids.contains(user_id.as_str()))
-                .then_some(row.group_name)
+            user_ids.contains(user_id.as_str()).then_some(row.group_id)
         })
         .collect())
     }

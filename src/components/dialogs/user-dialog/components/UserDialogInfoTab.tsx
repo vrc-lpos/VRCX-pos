@@ -15,6 +15,7 @@ import { formatCredits } from '@/components/economy/economyDisplay';
 import { useEconomyBalance } from '@/components/economy/useEconomyBalance';
 import { AvatarInfoLine } from '@/components/feed/FeedAvatarInfoLine';
 import { useAvatarImageInfo } from '@/components/feed/useAvatarImageInfo';
+import { GroupMemberCount } from '@/components/groups/GroupMemberCount';
 import { InstanceActionBar } from '@/components/instances/InstanceActionBar';
 import { Location } from '@/components/Location';
 import { LocationWorld } from '@/components/LocationWorld';
@@ -211,13 +212,13 @@ function InfoStat({
     const body = (
         <>
             <div className="min-w-0 flex-1">
-                <span className="text-muted-foreground block truncate text-xs leading-snug">
+                <span className="text-content-tertiary block truncate text-xs leading-snug">
                     {label}
                 </span>
                 {children || (
                     <span
                         className={cn(
-                            'block truncate text-sm leading-snug font-medium',
+                            'text-content-secondary block truncate text-sm leading-snug',
                             mono ? 'font-mono text-xs font-normal' : ''
                         )}
                     >
@@ -547,7 +548,7 @@ function UserDialogNotesPanel({
                     {showNote ? (
                         <div className="min-w-0">
                             {showBoth ? (
-                                <span className="text-muted-foreground mb-1 block truncate text-xs">
+                                <span className="text-content-tertiary mb-1 block truncate text-xs">
                                     {t('dialog.user.info.note')}
                                 </span>
                             ) : null}
@@ -560,7 +561,7 @@ function UserDialogNotesPanel({
                     {showMemo ? (
                         <div className="min-w-0">
                             {showBoth ? (
-                                <span className="text-muted-foreground mb-1 block truncate text-xs">
+                                <span className="text-content-tertiary mb-1 block truncate text-xs">
                                     {t('dialog.user.info.memo')}
                                 </span>
                             ) : null}
@@ -703,20 +704,16 @@ function UserDialogProfileLinksPanel({
                                         </span>
                                     </HintTooltip>
                                 )}
-                                <span className="truncate">
+                                <span className="text-foreground truncate text-sm font-medium">
                                     {representedGroup.name || 'Group'}
                                 </span>
                             </span>
-                            <span className="text-muted-foreground block truncate">
-                                {representedGroup.memberCount
-                                    ? t(
-                                          'host.tools_dialogs.group_moderation.member_count',
-                                          {
-                                              count: representedGroup.memberCount
-                                          }
-                                      )
-                                    : ''}
-                            </span>
+                            {representedGroup.memberCount ? (
+                                <GroupMemberCount
+                                    count={representedGroup.memberCount}
+                                    className="text-content-tertiary flex"
+                                />
+                            ) : null}
                         </span>
                     </Button>
                 ) : (
@@ -1011,7 +1008,7 @@ export function UserDialogActivitySummaryPanel({
             }
         >
             <InfoStatGrid className="sm:grid-cols-1">
-                {!isCurrentUser && lastSeenText !== DASH ? (
+                {!isCurrentUser ? (
                     <InfoStat
                         label={t('dialog.user.info.last_seen')}
                         value={lastSeenText}
@@ -1034,19 +1031,19 @@ export function UserDialogActivitySummaryPanel({
                     ) : null
                 ) : (
                     <>
-                        {userJoinCount ? (
-                            <InfoStat
-                                label={t('dialog.user.info.join_count')}
-                                value={String(userJoinCount)}
-                                onClick={onOpenInstanceHistory}
-                            />
-                        ) : null}
-                        {timeSpentText !== DASH ? (
-                            <InfoStat
-                                label={t('dialog.user.info.time_together')}
-                                value={timeSpentText}
-                            />
-                        ) : null}
+                        <InfoStat
+                            label={t('dialog.user.info.join_count')}
+                            value={userJoinCount ? String(userJoinCount) : DASH}
+                            onClick={
+                                userJoinCount
+                                    ? onOpenInstanceHistory
+                                    : undefined
+                            }
+                        />
+                        <InfoStat
+                            label={t('dialog.user.info.time_together')}
+                            value={timeSpentText}
+                        />
                         <UserRelationshipStat
                             friendedAt={friendedAt}
                             history={relationshipHistory}

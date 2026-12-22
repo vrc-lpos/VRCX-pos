@@ -125,11 +125,27 @@
     --platform-pc: #0078d4;
     --platform-quest: #3ddc84;
     --platform-ios: #8e8e93;
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --chart-1: #257de0;
+    --chart-2: #f47230;
+    --chart-3: #00b894;
+    --chart-4: #f2a600;
+    --chart-5: #ee7fac;
+    --chart-6: #008a17;
+    --chart-7: #6a4ce2;
+    --chart-8: #ec4647;
+    --act-edge: oklch(0.2 0 0 / 0.1);
+    --act-track: oklch(0.2 0 0 / 0.06);
+    --act-axis: oklch(0.55 0 0);
+    --act-ink: var(--foreground);
+    --act-mark: color-mix(in oklab, var(--chart-1) 86%, transparent);
+    --act-mark-soft: color-mix(in oklab, var(--chart-1) 34%, transparent);
+    --act-heat-empty: oklch(0.2 0 0 / 0.05);
+    --act-heat-min: color-mix(in oklab, var(--chart-1) 8%, transparent);
+    --act-heat-0: color-mix(in oklab, var(--chart-1) 16%, transparent);
+    --act-heat-1: color-mix(in oklab, var(--chart-1) 34%, transparent);
+    --act-heat-2: color-mix(in oklab, var(--chart-1) 54%, transparent);
+    --act-heat-3: color-mix(in oklab, var(--chart-1) 76%, transparent);
+    --act-heat-4: var(--chart-1);
     /*
      * VRCX-0 wallpaper hooks are app-owned CSS entry points for community
      * themes. They lower selector friction but are not a permanent Theme API.
@@ -353,11 +369,23 @@
     --status-offline-alt: #808080;
     --status-offline-card: #737f8d;
     --status-active: #f4e05e;
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
+    --chart-6: #0aac23;
+    --chart-7: #9887ef;
+    --chart-8: #eb6263;
+    --act-edge: oklch(1 0 0 / 0.09);
+    --act-track: oklch(1 0 0 / 0.07);
+    --act-axis: oklch(0.62 0 0);
+    --act-heat-empty: oklch(1 0 0 / 0.04);
+    --act-heat-min: color-mix(in oklab, var(--chart-1) 7%, transparent);
+    --act-heat-0: color-mix(in oklab, var(--chart-1) 14%, transparent);
+    --act-heat-1: color-mix(in oklab, var(--chart-1) 30%, transparent);
+    --act-heat-2: color-mix(in oklab, var(--chart-1) 50%, transparent);
+    --act-heat-3: color-mix(in oklab, var(--chart-1) 74%, transparent);
     --vrcx-0-table-row-striped-surface: color-mix(
         in oklch,
         var(--surface-panel) 97%,
@@ -959,6 +987,15 @@
         background: var(--vrcx-0-sidebar-surface);
     }
 
+    [data-slot='sidebar'][data-peek='true'] [data-slot='sidebar-inner'] {
+        background:
+            linear-gradient(
+                var(--vrcx-0-app-surface),
+                var(--vrcx-0-app-surface)
+            ),
+            var(--background);
+    }
+
     .vrcx-0-sidebar-surface,
     [data-slot='sidebar-container'] {
         border-color: transparent;
@@ -1193,24 +1230,29 @@
         mask: url('../assets/masks/busy.svg') center / contain no-repeat;
     }
 
-    .is-striped-table .app-data-table [data-slot='table-body'] {
+    .is-striped-table .app-data-table tbody,
+    .is-striped-table .vrcx-0-data-table [data-vrcx-0-list-row] {
         --vrcx-0-table-divider: var(--vrcx-0-table-striped-divider);
     }
 
     .is-striped-table
         .app-data-table
-        [data-slot='table-body']
+        tbody
         > :is([data-slot='table-row'], [data-vrcx-0-table-row]):nth-child(
             even
         ):not(:hover):not([data-state='selected']):not(
             [data-state='expanded']
-        ):not(:has([aria-expanded='true'])) {
+        ):not(:has([aria-expanded='true'])),
+    .is-striped-table
+        .vrcx-0-data-table
+        [data-vrcx-0-virtual-row-even]
+        [data-vrcx-0-list-row]:not(:hover):not([data-state='expanded']) {
         background: var(--vrcx-0-table-row-striped-surface);
     }
 
     .is-striped-table
         .app-data-table
-        [data-slot='table-body']
+        tbody
         > :is([data-slot='table-row'], [data-vrcx-0-table-row]):nth-child(
             even
         ):not(:hover):not([data-state='selected']):not(
@@ -1302,33 +1344,11 @@
 
     .activity-skin {
         --act-surface: oklch(1 0 0 / 0.66);
-        --act-edge: oklch(0.2 0 0 / 0.1);
-        --act-track: oklch(0.2 0 0 / 0.06);
-        --act-axis: oklch(0.55 0 0);
         --act-accent: var(--primary);
-        --act-mark: color-mix(in oklab, var(--primary) 86%, transparent);
-        --act-mark-soft: color-mix(in oklab, var(--primary) 34%, transparent);
-        --act-heat-empty: oklch(0.2 0 0 / 0.05);
-        --act-heat-min: color-mix(in oklab, var(--primary) 8%, transparent);
-        --act-heat-0: color-mix(in oklab, var(--primary) 16%, transparent);
-        --act-heat-1: color-mix(in oklab, var(--primary) 34%, transparent);
-        --act-heat-2: color-mix(in oklab, var(--primary) 54%, transparent);
-        --act-heat-3: color-mix(in oklab, var(--primary) 76%, transparent);
-        --act-heat-4: var(--primary);
     }
 
     .dark .activity-skin {
         --act-surface: oklch(0.24 0 0 / 0.66);
-        --act-edge: oklch(1 0 0 / 0.09);
-        --act-track: oklch(1 0 0 / 0.07);
-        --act-axis: oklch(0.62 0 0);
-        --act-heat-empty: oklch(1 0 0 / 0.04);
-        --act-heat-min: color-mix(in oklab, var(--primary) 7%, transparent);
-        --act-heat-0: color-mix(in oklab, var(--primary) 14%, transparent);
-        --act-heat-1: color-mix(in oklab, var(--primary) 30%, transparent);
-        --act-heat-2: color-mix(in oklab, var(--primary) 50%, transparent);
-        --act-heat-3: color-mix(in oklab, var(--primary) 74%, transparent);
-        --act-heat-4: var(--primary);
     }
 
     .activity-card {
@@ -1573,4 +1593,10 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 ::view-transition-new(root) {
     animation: none;
     mix-blend-mode: normal;
+}
+
+html[data-window-away]
+    :is([data-vrcx-0-surface='side-panel'], [data-slot='sidebar'])
+    :is(.animate-spin, .animate-pulse) {
+    animation-play-state: paused !important;
 }
