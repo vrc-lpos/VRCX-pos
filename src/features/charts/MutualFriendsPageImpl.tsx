@@ -113,7 +113,31 @@ export function MutualFriendsPage() {
                             setLayoutSetting={layout.setLayoutSetting}
                             trackedNonFriendsCount={view.trackedNonFriendsCount}
                         />
-                    ) : null}
+                    }
+                />
+
+                {graph.isLayoutRunning && graph.nodeCount ? (
+                    <MutualFriendsLayoutBadge />
+                ) : null}
+
+                {graph.baseNodeCount > 0 && graph.nodeCount > 0 ? (
+                    <MutualFriendsLegend
+                        communities={graph.communities}
+                        coverage={graph.coverage}
+                        crossCommunityOnly={view.crossCommunityOnly}
+                        focusedCommunity={view.filters.focusedCommunity}
+                        isolatedCounts={graph.isolatedCounts}
+                        minDegree={view.filters.minDegree}
+                        onMinDegreeChange={actions.setMinDegree}
+                        onToggleCrossCommunityOnly={
+                            actions.toggleCrossCommunityOnly
+                        }
+                        onToggleFocusedCommunity={
+                            actions.toggleFocusedCommunity
+                        }
+                        unknownCount={graph.unknownCount}
+                    />
+                ) : null}
 
                     {selectedNode ? (
                         <MutualFriendsNodeCard
