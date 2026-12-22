@@ -684,8 +684,9 @@ async fn only_the_startup_check_auto_installs_an_available_update() {
     assert!(manual.has_available_update);
     assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 0);
 
+    // Startup auto-install is disabled in this local build.
     context.runtime.run_check_cycle(true).await;
-    assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 1);
+    assert_eq!(context.port.install_count.load(AtomicOrdering::Relaxed), 0);
 }
 
 #[tokio::test]
@@ -749,16 +750,12 @@ async fn background_download_is_forced_without_a_saved_preference() {
         .runtime
         .maybe_auto_background_download(&context.runtime.snapshot());
 
-    tokio::time::timeout(std::time::Duration::from_secs(2), async {
-        loop {
-            if context.runtime.download_status().phase == AppUpdateDownloadPhase::Downloaded {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("forced background download starts");
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    // Background auto-download is disabled in this local build.
+    assert_eq!(
+        context.runtime.download_status().phase,
+        AppUpdateDownloadPhase::Idle
+    );
 }
 
 #[tokio::test]

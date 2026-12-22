@@ -7,7 +7,6 @@ use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
-use vrcx_0_application_core::sleep_until_due_or_stopped;
 use vrcx_0_application_core::RuntimeEventBus;
 use vrcx_0_application_core::TaskSupervisor;
 use vrcx_0_application_core::{Error, Result, RuntimeBackgroundJobs};
@@ -40,7 +39,6 @@ fn load_updater_proxy_url(config: &dyn ProfileConfigStore) -> Option<String> {
 }
 const APP_UPDATE_CHECK_INTERVAL_SECONDS: u64 = 10_800;
 const APP_UPDATE_PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(500);
-const CONFIG_AUTO_INSTALL_ON_STARTUP: &str = "autoInstallUpdatesOnStartup";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -874,10 +872,6 @@ impl AppUpdateRuntime {
             port: &self.inner.port,
             proxy: proxy.as_deref(),
         };
-        let previous_release_version = self
-            .snapshot()
-            .release
-            .map(|release| release.canonical_version);
         let mut snapshot = run_check(&context).await;
 
         if startup_check {

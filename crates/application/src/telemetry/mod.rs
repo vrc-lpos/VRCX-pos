@@ -1,8 +1,11 @@
+#[allow(dead_code)]
 mod accumulator;
+#[allow(dead_code)]
 mod avatar_search;
 mod event;
 mod privacy;
 mod runtime;
+#[allow(dead_code)]
 mod scale;
 
 pub use accumulator::TelemetryAccumulator;

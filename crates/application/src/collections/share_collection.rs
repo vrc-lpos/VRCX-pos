@@ -18,6 +18,7 @@ pub const SHARE_COLLECTION_MAX_WORLDS: usize = 1_000;
 const SHARE_COLLECTION_WORLD_BATCH_SIZE: usize = 500;
 const SHARE_OWNER_TOKEN_PREFIX: &str = "w1.";
 const SHARE_OWNER_TOKEN_BYTES: usize = 32;
+#[cfg(test)]
 const WORLD_COLLECTIONS_SITE_ORIGIN: &str = "";
 static SHARE_OWNER_TOKENS_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -32,6 +33,7 @@ pub struct ShareCollectionCreateInput {
 
 pub struct ShareCollectionDeps<'a> {
     pub(crate) store: &'a dyn WorldCollectionStore,
+    #[allow(dead_code)]
     pub(crate) remote: &'a dyn WorldCollectionRemote,
     pub current_user_id: &'a str,
     pub current_user_display_name: &'a str,
@@ -169,6 +171,7 @@ pub async fn share_collection_create(
     ))
 }
 
+#[cfg(test)]
 async fn share_collection_create_with_remote(
     deps: ShareCollectionDeps<'_>,
     input: ShareCollectionCreateInput,
