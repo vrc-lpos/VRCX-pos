@@ -111,31 +111,15 @@ impl CommunityThemeRemote for ExternalCommunityThemeRemote {
 
     fn load_stats(&self) -> CommunityThemeRemoteFuture<'_, CommunityThemeStatsById> {
         Box::pin(async move {
-            let body = self
-                .execute(
-                    protocol::community_theme_stats_input(),
-                    protocol::COMMUNITY_THEME_STATS_MAX_BYTES,
-                    "stats",
-                )
-                .await?;
-            protocol::parse_community_theme_stats(&body).map_err(protocol_error)
+            // Remote theme stats fetching from theme.vrcx-0.dev is disabled in this local build.
+            Ok(CommunityThemeStatsById::new())
         })
     }
 
-    fn report_install<'a>(&'a self, theme_id: &'a str) -> CommunityThemeRemoteFuture<'a, bool> {
+    fn report_install<'a>(&'a self, _theme_id: &'a str) -> CommunityThemeRemoteFuture<'a, bool> {
         Box::pin(async move {
-            let input =
-                protocol::community_theme_install_report_input(theme_id).map_err(protocol_error)?;
-            let response = self
-                .web
-                .execute_external_api_limited(
-                    input,
-                    ExternalApiScope::CommunityTheme,
-                    protocol::COMMUNITY_THEME_REPORT_MAX_BYTES,
-                )
-                .await?;
-            Ok((200..300).contains(&response.status)
-                && response.data.len() <= protocol::COMMUNITY_THEME_REPORT_MAX_BYTES)
+            // Remote theme install reporting to theme.vrcx-0.dev is disabled in this local build.
+            Ok(false)
         })
     }
 }

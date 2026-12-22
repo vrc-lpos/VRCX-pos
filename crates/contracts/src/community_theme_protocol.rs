@@ -13,7 +13,7 @@ pub const COMMUNITY_THEME_REPOSITORY_URL: &str =
     "https://github.com/Map1en/VRCX-0-Community-Themes";
 pub const COMMUNITY_THEME_CATALOG_URL: &str =
     "https://raw.githubusercontent.com/Map1en/VRCX-0-Community-Themes/master/themes/index.json";
-pub const COMMUNITY_THEME_STATS_API_URL: &str = "https://theme.vrcx-0.dev";
+pub const COMMUNITY_THEME_STATS_API_URL: &str = "";
 pub const COMMUNITY_THEME_CSS_FILE_NAME: &str = "theme.css";
 pub const COMMUNITY_THEME_MANIFEST_FILE_NAME: &str = "theme.json";
 pub const COMMUNITY_THEME_PREVIEW_FILE_NAME: &str = "preview.webp";

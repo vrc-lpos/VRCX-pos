@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 pub use vrcx_0_contracts::world_collections::{
     WorldCollectionCreatePayload, WorldCollectionCreateResponse, WorldCollectionPayloadWorld,
     WorldCollectionSkippedWorld, WorldCollectionSnapshotResponse, WorldCollectionSnapshotWorld,
@@ -7,12 +5,8 @@ pub use vrcx_0_contracts::world_collections::{
     WorldOpenRegisterWorld,
 };
 
-pub const WORLD_COLLECTIONS_SITE_ORIGIN: &str = "https://worlds.vrcx-0.dev";
-pub const WORLD_COLLECTIONS_API_ENDPOINT: &str = "https://worlds.vrcx-0.dev/api/collections";
-pub const WORLD_COLLECTIONS_TOKEN_MINT_ENDPOINT: &str = "https://worlds.vrcx-0.dev/api/token/mint";
-pub const WORLD_OPEN_REGISTER_ENDPOINT: &str = "https://worlds.vrcx-0.dev/api/worlds";
-const WORLD_COLLECTIONS_UPLOAD_TIMEOUT: Duration = Duration::from_secs(60);
-const WORLD_COLLECTIONS_FETCH_TIMEOUT: Duration = Duration::from_secs(30);
+const DISABLED_MESSAGE: &str =
+    "Public world collections and remote sharing are disabled in this local build.";
 const COLLECTION_SHORTCODE_MIN_LEN: usize = 6;
 const COLLECTION_SHORTCODE_MAX_LEN: usize = 12;
 
@@ -23,118 +17,28 @@ pub enum WorldCollectionShareError {
 }
 
 pub async fn create_world_collection(
-    token: &str,
-    payload: &WorldCollectionCreatePayload,
+    _token: &str,
+    _payload: &WorldCollectionCreatePayload,
 ) -> Result<WorldCollectionCreateResponse, WorldCollectionShareError> {
-    let client = reqwest::Client::builder()
-        .timeout(WORLD_COLLECTIONS_UPLOAD_TIMEOUT)
-        .build()
-        .map_err(|error| {
-            WorldCollectionShareError::Custom(format!(
-                "share collection upload client failed: {error}"
-            ))
-        })?;
-    let response = client
-        .post(WORLD_COLLECTIONS_API_ENDPOINT)
-        .bearer_auth(token)
-        .json(payload)
-        .send()
-        .await
-        .map_err(|error| {
-            WorldCollectionShareError::Custom(format!("share collection upload failed: {error}"))
-        })?;
-    let status = response.status();
-    if !status.is_success() {
-        let body = response.text().await.unwrap_or_default();
-        let detail = redact_secret(body.trim(), token);
-        let message = if detail.is_empty() {
-            format!("share collection upload returned HTTP {status}")
-        } else {
-            format!("share collection upload returned HTTP {status}: {detail}")
-        };
-        return Err(WorldCollectionShareError::Custom(message));
-    }
-    response.json().await.map_err(|error| {
-        WorldCollectionShareError::Custom(format!("share collection response is invalid: {error}"))
-    })
+    Err(WorldCollectionShareError::Custom(DISABLED_MESSAGE.into()))
 }
 
 pub async fn register_world_revision(
-    token: &str,
-    payload: &WorldOpenRegisterPayload,
+    _token: &str,
+    _payload: &WorldOpenRegisterPayload,
 ) -> Result<(), WorldCollectionShareError> {
-    let client = reqwest::Client::builder()
-        .timeout(WORLD_COLLECTIONS_UPLOAD_TIMEOUT)
-        .build()
-        .map_err(|error| {
-            WorldCollectionShareError::Custom(format!("world open register client failed: {error}"))
-        })?;
-    let response = client
-        .post(WORLD_OPEN_REGISTER_ENDPOINT)
-        .bearer_auth(token)
-        .json(payload)
-        .send()
-        .await
-        .map_err(|error| {
-            WorldCollectionShareError::Custom(format!("world open register failed: {error}"))
-        })?;
-    let status = response.status();
-    if !status.is_success() {
-        let body = response.text().await.unwrap_or_default();
-        let detail = redact_secret(body.trim(), token);
-        let message = if detail.is_empty() {
-            format!("world open register returned HTTP {status}")
-        } else {
-            format!("world open register returned HTTP {status}: {detail}")
-        };
-        return Err(WorldCollectionShareError::Custom(message));
-    }
-    Ok(())
+    Err(WorldCollectionShareError::Custom(DISABLED_MESSAGE.into()))
 }
 
+#[cfg(test)]
 fn redact_secret(value: &str, secret: &str) -> String {
     value.replace(secret, "[redacted]")
 }
 
 pub async fn mint_world_collection_token(
-    owner_hint: &str,
+    _owner_hint: &str,
 ) -> Result<WorldCollectionTokenMintResponse, WorldCollectionShareError> {
-    let client = reqwest::Client::builder()
-        .timeout(WORLD_COLLECTIONS_FETCH_TIMEOUT)
-        .build()
-        .map_err(|error| {
-            WorldCollectionShareError::Custom(format!(
-                "share collection token client failed: {error}"
-            ))
-        })?;
-    let response = client
-        .post(WORLD_COLLECTIONS_TOKEN_MINT_ENDPOINT)
-        .json(&WorldCollectionTokenMintRequest {
-            owner_hint: owner_hint.to_string(),
-        })
-        .send()
-        .await
-        .map_err(|error| {
-            WorldCollectionShareError::Custom(format!(
-                "share collection token mint failed: {error}"
-            ))
-        })?;
-    let status = response.status();
-    if status != reqwest::StatusCode::CREATED {
-        let body = response.text().await.unwrap_or_default();
-        let detail = body.trim();
-        let message = if detail.is_empty() {
-            format!("share collection token mint returned HTTP {status}")
-        } else {
-            format!("share collection token mint returned HTTP {status}: {detail}")
-        };
-        return Err(WorldCollectionShareError::Custom(message));
-    }
-    response.json().await.map_err(|error| {
-        WorldCollectionShareError::Custom(format!(
-            "share collection token response is invalid: {error}"
-        ))
-    })
+    Err(WorldCollectionShareError::Custom(DISABLED_MESSAGE.into()))
 }
 
 pub fn validate_collection_shortcode(id: &str) -> Result<String, WorldCollectionShareError> {
@@ -152,37 +56,9 @@ pub fn validate_collection_shortcode(id: &str) -> Result<String, WorldCollection
 }
 
 pub async fn fetch_world_collection(
-    id: &str,
+    _id: &str,
 ) -> Result<WorldCollectionSnapshotResponse, WorldCollectionShareError> {
-    let id = validate_collection_shortcode(id)?;
-    let client = reqwest::Client::builder()
-        .timeout(WORLD_COLLECTIONS_FETCH_TIMEOUT)
-        .build()
-        .map_err(|error| {
-            WorldCollectionShareError::Custom(format!(
-                "share collection fetch client failed: {error}"
-            ))
-        })?;
-    let url = format!("{WORLD_COLLECTIONS_API_ENDPOINT}/{id}");
-    let response = client.get(url).send().await.map_err(|error| {
-        WorldCollectionShareError::Custom(format!("share collection fetch failed: {error}"))
-    })?;
-    let status = response.status();
-    if !status.is_success() {
-        let body = response.text().await.unwrap_or_default();
-        let detail = body.trim();
-        let message = if detail.is_empty() {
-            format!("share collection fetch returned HTTP {status}")
-        } else {
-            format!("share collection fetch returned HTTP {status}: {detail}")
-        };
-        return Err(WorldCollectionShareError::Custom(message));
-    }
-    response.json().await.map_err(|error| {
-        WorldCollectionShareError::Custom(format!(
-            "share collection fetch response is invalid: {error}"
-        ))
-    })
+    Err(WorldCollectionShareError::Custom(DISABLED_MESSAGE.into()))
 }
 
 #[cfg(test)]

@@ -296,12 +296,10 @@ describe('WorldProfileRepository', () => {
         });
     });
 
-    it('fires a best-effort open register call for a valid world id', () => {
+    it('does not call open register for a valid world id (disabled in local build)', () => {
         worldProfileRepository.registerWorldOpenShare('wrld_open');
 
-        expect(tauriMock.commands.appWorldOpenRegister).toHaveBeenCalledWith(
-            'wrld_open'
-        );
+        expect(tauriMock.commands.appWorldOpenRegister).not.toHaveBeenCalled();
     });
 
     it('skips the open register call for an empty world id', () => {

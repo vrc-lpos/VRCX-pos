@@ -134,31 +134,11 @@ function FavoritesPage({
             setShareCollectionGroup(group);
         }
     );
-    const worldShareHandler =
-        kind === 'world' ? handleShareCollectionGroup : undefined;
-    const manageSharesHandler =
-        kind === 'world' ? handleOpenManageShares : undefined;
+    const worldShareHandler = undefined;
+    const manageSharesHandler = undefined;
 
     useEffect(() => {
-        if (kind !== 'world') {
-            return;
-        }
-        let cancelled = false;
-        void configRepository
-            .getBool(WORLD_COLLECTION_SHARE_COACHMARK_SEEN_CONFIG_KEY, false)
-            .then((seen) => {
-                if (
-                    !cancelled &&
-                    !seen &&
-                    !shareCoachmarkDismissedRef.current
-                ) {
-                    setShareCoachmarkOpen(true);
-                }
-            })
-            .catch(() => undefined);
-        return () => {
-            cancelled = true;
-        };
+        setShareCoachmarkOpen(false);
     }, [kind]);
 
     return (

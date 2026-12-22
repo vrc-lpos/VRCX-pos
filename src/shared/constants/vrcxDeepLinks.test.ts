@@ -11,30 +11,26 @@ import {
 const UUID = '12345678-1234-1234-1234-1234567890ab';
 
 describe('vrcxDeepLinks', () => {
-    it('round trips full instance identifiers and invitation tokens', () => {
+    it('disables instance, world, and avatar relay links in local build', () => {
         const input = {
             worldId: `wrld_${UUID}`,
             instanceId: `12345~private(usr_${UUID})~canRequestInvite~region(jp)~nonce(abc)`,
             shortName: 'token+with/symbols=',
             launchToken: 'secure/token+value='
         };
-        const link = vrcxInstanceDeepLink(input);
-        expect(link).toContain(
-            `${VRCX_OPEN_RELAY_ORIGIN}/instance/${input.worldId}?`
-        );
-        expect(parseVrcxInstanceLink(link)).toEqual(input);
-        expect(
-            vrcxInstanceDeepLink({ ...input, instanceId: '12345~region(us)' })
-        ).not.toBe(link);
+        expect(VRCX_OPEN_RELAY_ORIGIN).toBe('');
+        expect(vrcxInstanceDeepLink(input)).toBe('');
+        expect(vrcxWorldDeepLink(`wrld_${UUID}`)).toBe('');
+        expect(vrcxAvatarDeepLink(`avtr_${UUID}`)).toBe('');
         expect(
             parseVrcxInstanceLink(
-                vrcxInstanceDeepLink({ ...input, shortName: '' })
+                `https://open.vrcx-0.dev/instance/wrld_${UUID}?instanceId=123`
             )
-        ).toEqual({ ...input, shortName: '' });
+        ).toBeNull();
     });
 
     it('rejects ambiguous or malformed instance links', () => {
-        const base = `${VRCX_OPEN_RELAY_ORIGIN}/instance/wrld_${UUID}`;
+        const base = `https://open.vrcx-0.dev/instance/wrld_${UUID}`;
         for (const link of [
             base,
             `${base}?instanceId=`,
@@ -57,22 +53,5 @@ describe('vrcxDeepLinks', () => {
                 shortName: ''
             })
         ).toBe('');
-    });
-
-    it('builds canonical world and avatar relay links', () => {
-        expect(vrcxWorldDeepLink(`wrld_${UUID}`)).toBe(
-            `${VRCX_OPEN_RELAY_ORIGIN}/world/wrld_${UUID}`
-        );
-        expect(vrcxAvatarDeepLink(`avtr_${UUID}`)).toBe(
-            `${VRCX_OPEN_RELAY_ORIGIN}/avatar/avtr_${UUID}`
-        );
-    });
-
-    it('normalizes surrounding whitespace and rejects invalid ids', () => {
-        expect(vrcxWorldDeepLink(` wrld_${UUID} `)).toBe(
-            `${VRCX_OPEN_RELAY_ORIGIN}/world/wrld_${UUID}`
-        );
-        expect(vrcxWorldDeepLink(`avtr_${UUID}`)).toBe('');
-        expect(vrcxAvatarDeepLink('avtr_invalid')).toBe('');
     });
 });

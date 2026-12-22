@@ -1,12 +1,7 @@
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import { toast } from '@/services/toastService';
-import {
-    UPDATE_AVAILABLE_TOAST_ID,
-    openOrInstallLatestAvailableUpdate,
-    shouldShowUpdateUi
-} from '@/services/updateInstallService';
+import { UPDATE_AVAILABLE_TOAST_ID } from '@/services/updateInstallService';
 import { useRuntimeStore } from '@/state/runtimeStore';
 
 type UpdateLoopState = ReturnType<
@@ -102,52 +97,10 @@ export function showUpdateReadyToast({
 }
 
 export function UpdateAvailableToastHost(): null {
-    const { t } = useTranslation();
-    const showUpdateUi = useRuntimeStore((state) =>
-        shouldShowUpdateUi(state.updateLoop)
-    );
-    const latestUpdaterRelease = useRuntimeStore(
-        (state) => state.updateLoop.latestUpdaterRelease
-    );
-    const autoDownloadState = useRuntimeStore(
-        (state) => state.updateLoop.autoDownloadState
-    );
-    const downloadedVersion = useRuntimeStore(
-        (state) => state.updateLoop.downloadedVersion
-    );
-
     useEffect(() => {
-        if (!showUpdateUi || !latestUpdaterRelease) {
-            toast.close(UPDATE_AVAILABLE_TOAST_ID);
-            return undefined;
-        }
-
-        const openLatestUpdate = () => {
-            void openOrInstallLatestAvailableUpdate({
-                toastId: UPDATE_AVAILABLE_TOAST_ID
-            });
-        };
-        const showToast = isDownloadedUpdateReady({
-            latestUpdaterRelease,
-            autoDownloadState,
-            downloadedVersion
-        })
-            ? showUpdateReadyToast
-            : showUpdateAvailableToast;
-        showToast({
-            latestUpdaterRelease,
-            t,
-            onUpdate: openLatestUpdate
-        });
-
+        toast.close(UPDATE_AVAILABLE_TOAST_ID);
         return undefined;
-    }, [
-        autoDownloadState,
-        downloadedVersion,
-        showUpdateUi,
-        latestUpdaterRelease,
-        t
-    ]);
+    }, []);
 
     return null;
 }

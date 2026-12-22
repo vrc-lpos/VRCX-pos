@@ -828,101 +828,30 @@ impl AppUpdateRuntime {
 
     async fn maybe_auto_install_on_startup(
         &self,
-        snapshot: &AppUpdateStatusSnapshot,
+        _snapshot: &AppUpdateStatusSnapshot,
     ) -> Option<UpdaterMetadata> {
-        if !snapshot.has_available_update {
-            return None;
-        }
-        let release = snapshot.release.as_ref()?;
-        if release.updater_type != AppUpdateDeliveryKind::Tauri {
-            return None;
-        }
-        let auto_install = self
-            .inner
-            .config
-            .get_bool(CONFIG_AUTO_INSTALL_ON_STARTUP, true)
-            .unwrap_or(true);
-        if !auto_install {
-            return None;
-        }
-
-        match self.ensure_downloaded(release).await {
-            Ok(status) if status.phase == AppUpdateDownloadPhase::Downloaded => {
-                match self.install(&release.canonical_version).await {
-                    Ok(metadata) => Some(metadata),
-                    Err(error) => {
-                        tracing::warn!(error = %error, "auto-install-on-startup install failed");
-                        None
-                    }
-                }
-            }
-            Ok(_) => None,
-            Err(error) => {
-                tracing::warn!(error = %error, "auto-install-on-startup download failed");
-                None
-            }
-        }
+        // Automatic startup update installation is disabled in this local build.
+        None
     }
 
-    fn maybe_auto_background_download(&self, snapshot: &AppUpdateStatusSnapshot) {
-        if !snapshot.has_available_update {
-            return;
-        }
-        let Some(release) = snapshot.release.clone() else {
-            return;
-        };
-        if release.updater_type != AppUpdateDeliveryKind::Tauri {
-            return;
-        }
-        let runtime = self.clone();
-        self.inner.tasks.spawn(async move {
-            if let Err(error) = runtime.ensure_downloaded(&release).await {
-                tracing::warn!(error = %error, "auto-background-download failed");
-            }
-        });
+    fn maybe_auto_background_download(&self, _snapshot: &AppUpdateStatusSnapshot) {
+        // Automatic background update downloads are disabled in this local build.
     }
 
-    pub fn start_loop(&self, tasks: TaskSupervisor) {
+    pub fn start_loop(&self, _tasks: TaskSupervisor) {
         if self.inner.started.swap(true, AtomicOrdering::AcqRel) {
             return;
         }
 
-        if !tasks.has_executor() {
-            self.inner.background_jobs.register_job(
-                APP_UPDATE_CHECK_JOB,
-                "rust",
-                Some(APP_UPDATE_CHECK_INTERVAL_SECONDS),
-                RuntimeOperationStatus::Unavailable,
-                "App update checks need a host task executor.",
-            );
-            return;
-        }
-
+        // Automatic startup and periodic update checks are disabled in this local build.
+        // Users can still manually check for updates from their fork when desired.
         self.inner.background_jobs.register_job(
             APP_UPDATE_CHECK_JOB,
             "rust",
-            Some(APP_UPDATE_CHECK_INTERVAL_SECONDS),
-            RuntimeOperationStatus::Scheduled,
-            "App update checks are scheduled and executed by the Rust runtime.",
+            None,
+            RuntimeOperationStatus::Unavailable,
+            "Automatic app update checks are disabled in this local build.",
         );
-
-        let runtime = self.clone();
-        tasks.spawn_cancellable(move |stop_token| async move {
-            loop {
-                if stop_token.is_stop_requested() {
-                    return;
-                }
-                runtime.run_check_cycle().await;
-                if !sleep_until_due_or_stopped(
-                    Duration::from_secs(APP_UPDATE_CHECK_INTERVAL_SECONDS),
-                    &stop_token,
-                )
-                .await
-                {
-                    return;
-                }
-            }
-        });
     }
 
     async fn run_check_cycle(&self) -> AppUpdateStatusSnapshot {
@@ -968,12 +897,7 @@ impl AppUpdateRuntime {
             self.maybe_auto_background_download(&snapshot);
         }
 
-        snapshot.should_notify = match &snapshot.release {
-            Some(release) if snapshot.has_available_update => {
-                Some(release.canonical_version.clone()) != previous_release_version
-            }
-            _ => false,
-        };
+        snapshot.should_notify = false;
 
         match self.inner.status.lock() {
             Ok(mut status) => *status = snapshot.clone(),

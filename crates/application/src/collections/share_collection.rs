@@ -18,7 +18,7 @@ pub const SHARE_COLLECTION_MAX_WORLDS: usize = 1_000;
 const SHARE_COLLECTION_WORLD_BATCH_SIZE: usize = 500;
 const SHARE_OWNER_TOKEN_PREFIX: &str = "w1.";
 const SHARE_OWNER_TOKEN_BYTES: usize = 32;
-const WORLD_COLLECTIONS_SITE_ORIGIN: &str = "https://worlds.vrcx-0.dev";
+const WORLD_COLLECTIONS_SITE_ORIGIN: &str = "";
 static SHARE_OWNER_TOKENS_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[derive(Clone, Debug, Deserialize, specta::Type)]
@@ -161,10 +161,12 @@ pub fn prepare_share_collection_payload(
 }
 
 pub async fn share_collection_create(
-    deps: ShareCollectionDeps<'_>,
-    input: ShareCollectionCreateInput,
+    _deps: ShareCollectionDeps<'_>,
+    _input: ShareCollectionCreateInput,
 ) -> Result<ShareCollectionCreateResult, Error> {
-    share_collection_create_with_remote(deps, input).await
+    Err(Error::Custom(
+        "Public world collection sharing is disabled in this local build.".into(),
+    ))
 }
 
 async fn share_collection_create_with_remote(

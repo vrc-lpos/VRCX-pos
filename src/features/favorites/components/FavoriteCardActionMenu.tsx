@@ -96,7 +96,6 @@ export function FavoriteCardActionMenu({
                 })
             }
         );
-        worldProfileRepository.registerWorldOpenShare(worldId);
     }
 
     function copyAvatarShareLink() {

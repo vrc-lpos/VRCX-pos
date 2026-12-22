@@ -481,13 +481,8 @@ async function setWorldRating({
     return rating;
 }
 
-function registerWorldOpenShare(worldId: string): void {
-    const normalizedWorldId = worldId.trim();
-    if (!normalizedWorldId) {
-        return;
-    }
-
-    commands.appWorldOpenRegister(normalizedWorldId).catch(() => {});
+function registerWorldOpenShare(_worldId: string): void {
+    // Remote world open registration / upload is disabled in this local build.
 }
 
 async function getAllWorldsByUser({

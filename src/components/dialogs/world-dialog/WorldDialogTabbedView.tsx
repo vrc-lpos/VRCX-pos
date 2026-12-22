@@ -532,6 +532,9 @@ export function WorldDialogTabbedView({
         onCopyWorldUrl: () =>
             copyWorldText(worldUrl, t('dialog.world.info.url')),
         onCopyVrcxWorldUrl: () => {
+            if (!vrcxWorldUrl) {
+                return;
+            }
             copyWorldText(
                 t('dialog.world.info.vrcx_share_text', {
                     name: world.name,
@@ -539,7 +542,6 @@ export function WorldDialogTabbedView({
                 }),
                 t('dialog.world.info.vrcx_url')
             );
-            worldProfileRepository.registerWorldOpenShare(world.id);
         },
         onDelete,
         onDeleteCache,

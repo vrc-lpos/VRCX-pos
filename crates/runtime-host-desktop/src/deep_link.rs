@@ -63,9 +63,6 @@ pub fn parse_deep_link(value: &str) -> Option<DeepLinkAction> {
         ("avatar", "/open") if is_avatar_id(&id) => {
             Some(DeepLinkAction::OpenAvatar { avatar_id: id })
         }
-        ("collection", "/import") if is_collection_id(&id) => {
-            Some(DeepLinkAction::ImportCollection { collection_id: id })
-        }
         _ => None,
     }
 }

@@ -12,14 +12,10 @@ import {
     hasGroupIdPrefix,
     hasUserIdPrefix,
     hasWorldIdPrefix,
-    isAvatarId,
     isWorldId
 } from '@/shared/constants/vrchatIds';
 import { VRCHAT_WEB_BASE } from '@/shared/constants/vrchatWebUrls';
-import {
-    VRCX_OPEN_RELAY_ORIGIN,
-    parseVrcxInstanceLink
-} from '@/shared/constants/vrcxDeepLinks';
+import { parseVrcxInstanceLink } from '@/shared/constants/vrcxDeepLinks';
 import { parseLocation } from '@/shared/utils/location';
 import { isRecord } from '@/shared/utils/record';
 import { normalizeString } from '@/shared/utils/string';
@@ -39,25 +35,8 @@ function parseUrlOrNull(value: string) {
 }
 
 function parseVrcxShareLink(
-    input: string
+    _input: string
 ): { type: 'avatar' | 'world'; id: string } | null {
-    const url = parseUrlOrNull(input);
-    if (!url || url.origin !== VRCX_OPEN_RELAY_ORIGIN) {
-        return null;
-    }
-
-    const pathParts = url.pathname.split('/');
-    if (pathParts.length !== 3) {
-        return null;
-    }
-
-    const [, type, id] = pathParts;
-    if (type === 'world' && isWorldId(id)) {
-        return { type, id };
-    }
-    if (type === 'avatar' && isAvatarId(id)) {
-        return { type, id };
-    }
     return null;
 }
 
